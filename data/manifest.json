@@ -1,0 +1,82 @@
+{
+ "generated": "2026-12-09T21:53:08.360Z",
+ "source": "OpenStreetMap contributors (ODbL), via Overpass API",
+ "states": [
+  {
+   "id": "wien",
+   "name": "Wien",
+   "code": "AT-9"
+  },
+  {
+   "id": "noe",
+   "name": "Niederösterreich",
+   "code": "AT-3"
+  }
+ ],
+ "normalService": true,
+ "packs": [
+  {
+   "id": "rail",
+   "label": "Rail, U-Bahn & tram",
+   "file": "rail.json",
+   "bytes": 447384,
+   "routes": 234,
+   "skippedReplacement": 0,
+   "segments": 948,
+   "stations": 970
+  },
+  {
+   "id": "bus-wien",
+   "label": "Bus — Wien",
+   "file": "bus-wien.json",
+   "bytes": 796417,
+   "routes": 1063,
+   "skippedReplacement": 4,
+   "segments": 4196,
+   "stations": 2866
+  },
+  {
+   "id": "bus-noe",
+   "label": "Bus — Niederösterreich",
+   "file": "bus-noe.json",
+   "bytes": 2400474,
+   "routes": 4819,
+   "skippedReplacement": 0,
+   "segments": 10578,
+   "stations": 7812
+  }
+ ],
+ "lines": 832,
+ "categories": {
+  "bus": {
+   "label": "Bus",
+   "colour": "#1f5aa6",
+   "combine": false
+  },
+  "tram": {
+   "label": "Tram",
+   "colour": "#d2232a",
+   "combine": false
+  },
+  "lokalbahn": {
+   "label": "Lokalbahn",
+   "colour": "#1b4f8f",
+   "combine": false
+  },
+  "rail": {
+   "label": "Intercity & regional",
+   "colour": "#2b2b2b",
+   "combine": true
+  },
+  "sbahn": {
+   "label": "S-Bahn",
+   "colour": "#0a74b9",
+   "combine": false
+  },
+  "ubahn": {
+   "label": "U-Bahn",
+   "colour": "#555555",
+   "combine": false
+  }
+ }
+}
