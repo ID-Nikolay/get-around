@@ -49,7 +49,7 @@ out qt;`;
 async function overpass(name, q) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     for (const url of OVERPASS_ENDPOINTS) {
       try {
         console.log(`[${name}] querying ${url} …`);
@@ -73,12 +73,14 @@ async function overpass(name, q) {
         console.warn(`[${name}] ${url} failed: ${e.message}`);
       }
     }
-    await new Promise(r => setTimeout(r, 30000 * (attempt + 1)));
+    console.log(`[${name}] waiting before retry ${attempt + 2} …`);
+    await sleep(60000 * (attempt + 1));
   }
   throw lastErr;
 }
 
 // ---------- helpers ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => (s || '').trim().replace(/\s+/g, ' ');
 
 function classify(t) {
@@ -274,7 +276,10 @@ const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];
 
 const seenBus = new Set();
 for (const s of STATES) {
-  const j = await overpass(`bus-${s.id}`, queries[`bus-${s.id}`]);
+  if (!FROM) await sleep(45000); // be polite to the public Overpass servers
+  let j;
+  try { j = await overpass(`bus-${s.id}`, queries[`bus-${s.id}`]); }
+  catch (e) { console.warn(`::warning::Bus data for ${s.name} could not be downloaded (${e.message}); skipped this time, it will be added on the next successful run.`); continue; }
   const p = buildPack(j, rel => { if (seenBus.has(rel.id)) return false; seenBus.add(rel.id); return true; });
   packs.push({ id: `bus-${s.id}`, label: `Bus — ${s.name}`, ...p });
 }
