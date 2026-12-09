@@ -99,13 +99,21 @@ function classify(t) {
   const sn = !ref && name.match(/^S\s?(\d+[a-z]?)\b/i);
   if (sn) return { cat: 'sbahn', ref: 'S' + sn[1] };
   // Intercity & regional: label by product (+ line number when it is a line, not a train number)
-  let label = ref || name;
-  const m = label.match(/^([A-ZÖ]{1,4})\s*(\d+)/);
+  return { cat: 'rail', ref: railLabel(ref, name) };
+}
+
+function railLabel(ref, name) {
+  const parts = ref.split(';').map(norm).filter(Boolean);
+  let label = parts.find(p => /^[A-ZÖ]/i.test(p)) || '';
+  if (!label) { const pm = name.match(/^(RJX|RJ|ICE|IC|EC|EN|NJ|CJX|REX|R|WB|D)\b\s*(\d+)?/); label = pm ? pm[0] : (name || parts[0] || 'Zug'); }
+  const m = label.match(/^([A-ZÖ]{1,4})\s*(\d+)/i);
   if (m) label = m[2].length >= 3 ? m[1] : `${m[1]} ${m[2]}`;
-  return { cat: 'rail', ref: label };
+  if (/^westbahn$/i.test(label)) label = 'WB';
+  return label;
 }
 
 function skipRoute(t) {
+  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
   if (t['disused:route'] || t.disused === 'yes' || t.abandoned === 'yes') return true;
   const ref = norm(t.ref), name = norm(t.name);
   if (NORMAL_SERVICE.skipRefs.some(r => r.toLowerCase() === ref.toLowerCase())) return true;

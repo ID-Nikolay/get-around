@@ -13,16 +13,16 @@ const store = { get(k, d) { try { const v = localStorage.getItem('ga:' + k); ret
 // ---------- map ----------
 const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 6, maxZoom: 18 }).setView(store.get('view', [48.2085, 16.3726]).slice(0, 2), store.get('view', [0, 0, 12])[2] || 12);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-const BASES = {
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-};
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// basemap.at — Austria's official free base map (CC BY 4.0); grey style keeps the transit lines in front.
+const BASEMAP_AT = 'https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png';
+const BASES = { light: BASEMAP_AT, dark: BASEMAP_AT };
+const ATTR = 'Base map &copy; <a href="https://basemap.at">basemap.at</a> (CC BY 4.0) · Lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 let baseLayer = null;
 function setBase(name) {
   if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, subdomains: 'abcd', maxZoom: 20 }).addTo(map) : null;
-  if (!baseLayer) map.attributionControl.addAttribution('&copy; OpenStreetMap contributors');
+  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, maxZoom: 19, maxNativeZoom: 19, bounds: [[46.3, 9.4], [49.1, 17.3]], className: 'base-' + name }).addTo(map) : null;
+  if (!baseLayer) map.attributionControl.addAttribution('Lines &copy; OpenStreetMap contributors');
+  document.documentElement.classList.toggle('map-dark', name === 'dark');
   document.querySelectorAll('[data-base]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.base === name)));
   store.set('base', name);
 }
@@ -168,13 +168,27 @@ function drawStations() {
     const m = L.circleMarker([s.a, s.o], { renderer: stationRenderer, radius: inter ? r0 + 2 : r0 - (v.rapid ? 0 : 1), color: inter ? '#111' : lines[top].col, weight: inter ? 2.6 : 2, fillColor: '#fff', fillOpacity: 1, opacity: focusLine == null || s.l.includes(focusLine) ? 1 : .25 });
     m.on('click', e => { L.DomEvent.stop(e); showStation(s); });
     stationGroup.addLayer(m);
-    const showLabel = (v.rapid && (z >= 13 || (z >= 11 && inter))) || (!v.rapid && z >= 15);
-    if (showLabel && labels < 350) {
-      labels++;
-      labelGroup.addLayer(L.tooltip({ permanent: true, direction: 'right', offset: [inter ? 8 : 6, 0], className: 'stn-label' + (inter && v.rapid ? ' major' : ''), interactive: false }).setLatLng([s.a, s.o]).setContent(esc(s.n)));
-    }
+  }
+  // labels: most important first, skip any that would overlap one already placed
+  const placed = [];
+  const prio = v => (v.inter ? 100 : 0) + (v.rapid ? 50 : 0) + CAT_ORDER.indexOf(v.cat) * 5 + unitsAt(v.s).size;
+  const cand = vis.filter(v => (v.rapid && (z >= 13 || (z >= 11 && v.inter))) || (!v.rapid && z >= 15)).sort((a, b) => prio(b) - prio(a));
+  for (const v of cand) {
+    if (labels >= 400) break;
+    const text = shortName(v.s.n);
+    const p = map.latLngToContainerPoint([v.s.a, v.s.o]);
+    const w = text.length * (v.inter ? 7.4 : 6.8) + 10, h = 18, dx = v.inter ? 9 : 7;
+    const spots = [[dx, -h / 2, 'right'], [-dx - w, -h / 2, 'left'], [-w / 2, -h - 6, 'top'], [-w / 2, 6, 'bottom']];
+    const free = spots.find(([x, y]) => { const r = [p.x + x, p.y + y, p.x + x + w, p.y + y + h]; return !placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]); });
+    if (!free) continue;
+    placed.push([p.x + free[0], p.y + free[1], p.x + free[0] + w, p.y + free[1] + h]);
+    labels++;
+    const off = { right: [dx, 0], left: [-dx, 0], top: [0, -6], bottom: [0, 6] }[free[2]];
+    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.inter && v.rapid ? ' major' : ''), interactive: false }).setLatLng([v.s.a, v.s.o]).setContent(esc(text)));
   }
 }
+// "Wien Hütteldorf" → "Hütteldorf" on the map (full name stays in the info panel)
+const shortName = n => n.replace(/^Wien\s+(?=\S)/, '').replace(/\s+(Bahnhof|Bf\.?)$/, '');
 
 // ---------- focus on one line ----------
 function drawFocus() {

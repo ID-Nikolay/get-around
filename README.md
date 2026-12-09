@@ -25,4 +25,4 @@ Add the state to `STATES` in `scripts/config.mjs` (e.g. `{ code: 'AT-4', id: 'oo
 
 ## Data
 
-Map data © OpenStreetMap contributors, available under the ODbL. Basemap © CARTO.
+Map data © OpenStreetMap contributors, available under the ODbL. Base map © basemap.at (CC BY 4.0).
