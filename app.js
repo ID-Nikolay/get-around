@@ -1,0 +1,307 @@
+// Get Around — map app
+{
+const CAT_ORDER = ['bus', 'tram', 'lokalbahn', 'rail', 'sbahn', 'ubahn']; // bottom → top
+const CAT_DEFAULT = { bus: false, tram: true, lokalbahn: true, rail: true, sbahn: true, ubahn: true };
+const CAT_MINZOOM = { bus: 12, tram: 11, lokalbahn: 8, rail: 7, sbahn: 8, ubahn: 10 };
+const CAT_WIDTH = { bus: .6, tram: .75, lokalbahn: .9, rail: 1, sbahn: 1, ubahn: 1.15 };
+const RAPID = new Set(['rail', 'sbahn', 'ubahn', 'lokalbahn']);
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem('ga:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('ga:' + k, JSON.stringify(v)); } catch {} } };
+
+// ---------- map ----------
+const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 6, maxZoom: 18 }).setView(store.get('view', [48.2085, 16.3726]).slice(0, 2), store.get('view', [0, 0, 12])[2] || 12);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+const BASES = {
+  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+};
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+let baseLayer = null;
+function setBase(name) {
+  if (baseLayer) map.removeLayer(baseLayer);
+  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, subdomains: 'abcd', maxZoom: 20 }).addTo(map) : null;
+  if (!baseLayer) map.attributionControl.addAttribution('&copy; OpenStreetMap contributors');
+  document.querySelectorAll('[data-base]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.base === name)));
+  store.set('base', name);
+}
+
+// panes & canvas renderers so categories stack correctly
+const renderers = {};
+CAT_ORDER.forEach((c, i) => { map.createPane('p-' + c).style.zIndex = 410 + i; renderers[c] = L.canvas({ pane: 'p-' + c, tolerance: 6 }); });
+map.createPane('p-focus').style.zIndex = 430;
+map.createPane('p-stations').style.zIndex = 440;
+const focusRenderer = L.canvas({ pane: 'p-focus' });
+const stationRenderer = L.canvas({ pane: 'p-stations', tolerance: 4 });
+
+// ---------- data ----------
+let manifest = null, lines = [], cats = {};
+const packs = new Map();   // id → {groups, segments(decoded), stations}
+let stations = [];         // merged across packs
+let enabled = Object.assign({}, CAT_DEFAULT, store.get('enabled', {}));
+
+function decode(str) {
+  const out = []; let i = 0, lat = 0, lon = 0;
+  const next = () => { let b, s = 0, r = 0; do { b = str.charCodeAt(i++) - 63; r |= (b & 0x1f) << s; s += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < str.length) { lat += next(); lon += next(); out.push([lat / 1e5, lon / 1e5]); }
+  return out;
+}
+
+async function getJSON(url, onBytes) {
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  if (!onBytes || !res.body) return res.json();
+  const reader = res.body.getReader(); const parts = []; let n = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; onBytes(n); }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+const mb = n => (n / 1e6).toFixed(1) + ' MB';
+
+async function loadPack(id) {
+  if (packs.has(id)) return packs.get(id);
+  const meta = manifest.packs.find(p => p.id === id);
+  const raw = await getJSON('data/' + meta.file, n => setStatus(`Loading ${meta.label}… ${mb(n)}${meta.bytes ? ' of ' + mb(meta.bytes) : ''}`));
+  const pack = { id, groups: raw.groups, segments: raw.segments.map(s => ({ ll: decode(s.p), s: s.s })), stations: raw.stations };
+  packs.set(id, pack);
+  mergeStations(pack);
+  return pack;
+}
+
+// stations from several packs: same name key within 600 m → one station
+const stationsByKey = new Map();
+function near(a, b) { const k = Math.PI / 180, x = (b.o - a.o) * k * Math.cos(a.a * k), y = (b.a - a.a) * k; return Math.hypot(x, y) * 6371000 < 600; }
+function mergeStations(pack) {
+  for (const s of pack.stations) {
+    const list = stationsByKey.get(s.k) || []; stationsByKey.set(s.k, list);
+    const hit = list.find(t => near(t, s));
+    if (hit) { s.l.forEach(l => { if (!hit.l.includes(l)) hit.l.push(l); }); }
+    else { const t = { n: s.n, k: s.k, a: s.a, o: s.o, l: s.l.slice() }; list.push(t); stations.push(t); }
+  }
+}
+
+// ---------- drawing ----------
+let lineLayers = []; // {pl, cat, offIdx, n, lines}
+const lineGroup = L.layerGroup().addTo(map);
+const stationGroup = L.layerGroup().addTo(map);
+const labelGroup = L.layerGroup().addTo(map);
+const focusGroup = L.layerGroup().addTo(map);
+let focusLine = null;
+
+const baseWidth = z => z <= 9 ? 1.6 : z <= 11 ? 2.4 : z <= 13 ? 3.4 : z <= 15 ? 4.4 : 5.5;
+const catVisible = c => enabled[c] && map.getZoom() >= CAT_MINZOOM[c];
+
+function drawLines() {
+  lineGroup.clearLayers(); lineLayers = [];
+  const z = map.getZoom();
+  for (const pack of packs.values()) {
+    for (const seg of pack.segments) {
+      const vis = seg.s.filter(([g]) => catVisible(pack.groups[g].c));
+      if (!vis.length) continue;
+      // order side-by-side strokes by category then colour so neighbours line up
+      vis.sort((a, b) => CAT_ORDER.indexOf(pack.groups[a[0]].c) - CAT_ORDER.indexOf(pack.groups[b[0]].c) || pack.groups[a[0]].col.localeCompare(pack.groups[b[0]].col));
+      vis.forEach(([g, ls], i) => {
+        const grp = pack.groups[g];
+        const w = baseWidth(z) * CAT_WIDTH[grp.c];
+        const pl = L.polyline(seg.ll, { renderer: renderers[grp.c], color: grp.col, weight: w, opacity: focusLine == null ? .95 : .18, lineCap: 'round', lineJoin: 'round', offset: (i - (vis.length - 1) / 2) * w, smoothFactor: 1.2 });
+        pl.on('click', e => { L.DomEvent.stop(e); showSegmentInfo(grp, ls, seg, pack); });
+        pl.bindTooltip(() => tipFor(grp, ls), { sticky: true, className: 'line-tip', direction: 'top', offset: [0, -6] });
+        lineGroup.addLayer(pl);
+        lineLayers.push({ pl, cat: grp.c, i, n: vis.length, w: CAT_WIDTH[grp.c] });
+      });
+    }
+  }
+  drawFocus();
+}
+
+function restyle() {
+  const z = map.getZoom();
+  // categories that appear/disappear at this zoom need a redraw
+  const sig = CAT_ORDER.map(catVisible).join();
+  if (sig !== restyle.sig) { restyle.sig = sig; drawLines(); drawStations(); return; }
+  for (const L1 of lineLayers) { const w = baseWidth(z) * L1.w; L1.pl.setStyle({ weight: w }); L1.pl.setOffset((L1.i - (L1.n - 1) / 2) * w); }
+  drawStations();
+  drawFocus();
+}
+
+function bullet(li) {
+  const l = lines[li]; if (!l) return '';
+  const fg = isLight(l.col) ? '#10223a' : '#fff';
+  return `<span class="bullet ${esc(l.c)}" style="background:${esc(l.col)};color:${fg}" title="${esc(l.n)}">${esc(l.r)}</span>`;
+}
+function isLight(hex) { const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return false; const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 165; }
+function tipFor(grp, ls) {
+  const label = cats[grp.c]?.label || grp.c;
+  const shown = ls.slice(0, 14).map(bullet).join(' ');
+  return `<div><b>${esc(label)}</b></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-width:260px">${shown}${ls.length > 14 ? ` +${ls.length - 14}` : ''}</div>`;
+}
+
+// station drawing
+function unitsAt(s) {
+  // rail services count as one "line" (they are drawn as one combined network)
+  const u = new Set();
+  for (const li of s.l) { const l = lines[li]; if (!l || !enabled[l.c]) continue; u.add(l.c === 'rail' ? 'rail' : li); }
+  return u;
+}
+function topCat(s) { let best = null; for (const li of s.l) { const l = lines[li]; if (l && enabled[l.c] && (!best || CAT_ORDER.indexOf(l.c) > CAT_ORDER.indexOf(lines[best].c))) best = li; } return best; }
+
+function drawStations() {
+  stationGroup.clearLayers(); labelGroup.clearLayers();
+  const z = map.getZoom(); const b = map.getBounds().pad(0.2);
+  let labels = 0;
+  const vis = [];
+  for (const s of stations) {
+    if (!b.contains([s.a, s.o])) continue;
+    const top = topCat(s); if (top == null) continue;
+    const cat = lines[top].c; if (!catVisible(cat)) continue;
+    const inter = unitsAt(s).size >= 2;
+    const rapid = RAPID.has(cat);
+    const minZ = rapid ? (inter ? 9 : 11) : cat === 'tram' ? (inter ? 13 : 14) : 15;
+    if (z < minZ) continue;
+    vis.push({ s, top, inter, rapid, cat });
+  }
+  // draw interchanges last so they sit on top
+  vis.sort((a, b) => a.inter - b.inter || RAPID.has(a.cat) - RAPID.has(b.cat));
+  const r0 = z <= 11 ? 3 : z <= 13 ? 4 : 5;
+  for (const v of vis) {
+    const { s, inter, top } = v;
+    const m = L.circleMarker([s.a, s.o], { renderer: stationRenderer, radius: inter ? r0 + 2 : r0 - (v.rapid ? 0 : 1), color: inter ? '#111' : lines[top].col, weight: inter ? 2.6 : 2, fillColor: '#fff', fillOpacity: 1, opacity: focusLine == null || s.l.includes(focusLine) ? 1 : .25 });
+    m.on('click', e => { L.DomEvent.stop(e); showStation(s); });
+    stationGroup.addLayer(m);
+    const showLabel = (v.rapid && (z >= 13 || (z >= 11 && inter))) || (!v.rapid && z >= 15);
+    if (showLabel && labels < 350) {
+      labels++;
+      labelGroup.addLayer(L.tooltip({ permanent: true, direction: 'right', offset: [inter ? 8 : 6, 0], className: 'stn-label' + (inter && v.rapid ? ' major' : ''), interactive: false }).setLatLng([s.a, s.o]).setContent(esc(s.n)));
+    }
+  }
+}
+
+// ---------- focus on one line ----------
+function drawFocus() {
+  focusGroup.clearLayers();
+  if (focusLine == null) return;
+  const z = map.getZoom(); const l = lines[focusLine];
+  for (const pack of packs.values()) for (const seg of pack.segments) {
+    if (!seg.s.some(([, ls]) => ls.includes(focusLine))) continue;
+    focusGroup.addLayer(L.polyline(seg.ll, { renderer: focusRenderer, color: '#fff', weight: baseWidth(z) * 2 + 4, opacity: .9, interactive: false }));
+    focusGroup.addLayer(L.polyline(seg.ll, { renderer: focusRenderer, color: l.col, weight: baseWidth(z) * 2, opacity: 1, interactive: false }));
+  }
+}
+function setFocus(li, fit = true) {
+  focusLine = li;
+  const f = $('#focus');
+  if (li == null) { f.hidden = true; }
+  else {
+    const l = lines[li];
+    if (!enabled[l.c]) { enabled[l.c] = true; renderLayerList(); }
+    f.hidden = false;
+    f.innerHTML = `${bullet(li)}<span>${esc(l.e?.length ? l.e.join(' – ') : l.n)}</span><button type="button" id="unfocus">Show all</button>`;
+    $('#unfocus').onclick = () => setFocus(null);
+  }
+  restyle.sig = null; restyle();
+  if (li != null && fit) {
+    let bb = null;
+    for (const pack of packs.values()) for (const seg of pack.segments) if (seg.s.some(([, ls]) => ls.includes(li))) { const sb = L.latLngBounds(seg.ll); bb = bb ? bb.extend(sb) : sb; }
+    if (bb) map.fitBounds(bb, { padding: [40, 40], maxZoom: 15 });
+  }
+}
+
+// ---------- info panel ----------
+function openInfo(html) {
+  const el = $('#info'); el.hidden = false;
+  el.innerHTML = `<button class="close" aria-label="Close">×</button>${html}`;
+  el.querySelector('.close').onclick = () => { el.hidden = true; };
+  el.querySelectorAll('[data-line]').forEach(b => b.onclick = () => setFocus(+b.dataset.line));
+}
+const chips = ls => `<div class="chips">${ls.map(li => `<button type="button" data-line="${li}" aria-label="Highlight ${esc(lines[li]?.n)}">${bullet(li)}</button>`).join('')}</div>`;
+function byCat(ls) {
+  const out = {};
+  ls.forEach(li => { const c = lines[li]?.c; if (c && enabled[c]) (out[c] = out[c] || []).push(li); });
+  return CAT_ORDER.slice().reverse().filter(c => out[c]).map(c => `<div class="grp">${esc(cats[c].label)}</div>${chips(out[c].sort((a, b) => lines[a].r.localeCompare(lines[b].r, 'de', { numeric: true })))}`).join('');
+}
+function showStation(s) { openInfo(`<h3>${esc(s.n)}</h3>${byCat(s.l)}`); }
+function showSegmentInfo(grp, ls) {
+  const t = grp.c === 'rail' ? 'Intercity & regional trains on this track' : `${cats[grp.c].label} on this track`;
+  openInfo(`<h3>${esc(t)}</h3>${chips(ls.slice().sort((a, b) => lines[a].r.localeCompare(lines[b].r, 'de', { numeric: true })))}`);
+}
+map.on('click', () => { $('#info').hidden = true; });
+
+// ---------- layer list ----------
+function renderLayerList() {
+  const counts = {}; lines.forEach(l => counts[l.c] = (counts[l.c] || 0) + 1);
+  $('#layers').innerHTML = CAT_ORDER.slice().reverse().map(c => `<li><label><input type="checkbox" data-cat="${c}" ${enabled[c] ? 'checked' : ''}><span class="sw" style="background:${esc(cats[c].colour)}"></span>${esc(cats[c].label)}</label><span class="count">${c === 'rail' ? (counts[c] || 0) + ' services' : (counts[c] || 0) + ' lines'}</span></li>`).join('');
+  document.querySelectorAll('[data-cat]').forEach(cb => cb.onchange = async () => {
+    enabled[cb.dataset.cat] = cb.checked; store.set('enabled', enabled);
+    if (cb.dataset.cat === 'bus' && cb.checked) await loadBuses();
+    restyle.sig = null; restyle();
+  });
+}
+async function loadBuses() {
+  const ids = manifest.packs.filter(p => p.id.startsWith('bus-')).map(p => p.id);
+  for (const id of ids) await loadPack(id);
+  setStatus(statusText());
+}
+
+// ---------- search ----------
+let hits = [], sel = -1;
+function search(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const ls = lines.map((l, i) => ({ i, l })).filter(({ l }) => l.r.toLowerCase() === q || l.r.toLowerCase().startsWith(q) || l.n.toLowerCase().includes(q))
+    .sort((a, b) => (b.l.r.toLowerCase() === q) - (a.l.r.toLowerCase() === q) || CAT_ORDER.indexOf(b.l.c) - CAT_ORDER.indexOf(a.l.c)).slice(0, 8).map(x => ({ type: 'line', ...x }));
+  const ss = stations.filter(s => s.n.toLowerCase().includes(q)).sort((a, b) => b.l.length - a.l.length).slice(0, 8).map(s => ({ type: 'station', s }));
+  return [...ls, ...ss];
+}
+function renderResults() {
+  const ul = $('#results');
+  if (!hits.length) { ul.hidden = true; return; }
+  ul.hidden = false;
+  ul.innerHTML = hits.map((h, k) => h.type === 'line'
+    ? `<li role="option" data-k="${k}" aria-selected="${k === sel}">${bullet(h.i)}<span>${esc(h.l.e?.length ? h.l.e.join(' – ') : h.l.n)}</span><span class="kind">${esc(cats[h.l.c].label)}</span></li>`
+    : `<li role="option" data-k="${k}" aria-selected="${k === sel}"><span>${esc(h.s.n)}</span><span class="kind">Station</span></li>`).join('');
+  ul.querySelectorAll('li').forEach(li => li.onclick = () => pick(+li.dataset.k));
+}
+function pick(k) {
+  const h = hits[k]; if (!h) return;
+  $('#results').hidden = true; $('#q').value = h.type === 'line' ? h.l.r : h.s.n;
+  if (h.type === 'line') setFocus(h.i);
+  else { map.setView([h.s.a, h.s.o], Math.max(map.getZoom(), 15)); showStation(h.s); }
+}
+$('#q').addEventListener('input', e => { hits = search(e.target.value); sel = hits.length ? 0 : -1; renderResults(); });
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { sel = Math.min(hits.length - 1, sel + 1); renderResults(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); renderResults(); e.preventDefault(); }
+  else if (e.key === 'Enter') pick(sel);
+  else if (e.key === 'Escape') { $('#results').hidden = true; }
+});
+
+// ---------- misc UI ----------
+function setStatus(t) { $('#status').textContent = t; }
+function statusText() {
+  const d = new Date(manifest.generated);
+  return `Network data from OpenStreetMap, updated ${d.toLocaleDateString('de-AT')} · ${lines.length.toLocaleString('de-AT')} lines`;
+}
+$('#collapse').onclick = () => { const p = $('#panel'); p.classList.toggle('collapsed'); $('#collapse').setAttribute('aria-expanded', String(!p.classList.contains('collapsed'))); };
+document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
+setBase(store.get('base', 'light'));
+map.on('zoomend', restyle);
+map.on('moveend', () => { drawStations(); const c = map.getCenter(); store.set('view', [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]); });
+if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapsed');
+
+// ---------- start ----------
+(async () => {
+  try {
+    manifest = await getJSON('data/manifest.json');
+    cats = manifest.categories;
+    lines = await getJSON('data/lines.json');
+    renderLayerList();
+    await loadPack('rail');
+    if (enabled.bus) await loadBuses();
+    restyle.sig = null; restyle();
+    setStatus(statusText());
+  } catch (err) {
+    console.error(err);
+    setStatus('No network data yet. Run the "Build network data" workflow in the GitHub Actions tab, then reload.');
+  }
+})();
+}

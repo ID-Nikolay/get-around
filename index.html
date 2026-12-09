@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get Around</title>
+<meta name="description" content="Get Around — interactive map of public transport in Vienna and Lower Austria: trains, S-Bahn, U-Bahn, trams and buses, with stations and interchanges.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="Transit map"></div>
+
+<aside id="panel" class="panel">
+  <header class="brand">
+    <button id="collapse" class="icon-btn" aria-label="Show or hide panel" aria-expanded="true">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="20" r="19" fill="#10223a"/><path d="M8 26 C14 26 14 14 20 14 S26 26 32 26" fill="none" stroke="#e3000f" stroke-width="3.2" stroke-linecap="round"/><path d="M8 14 H32" stroke="#0a74b9" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="14" r="3.6" fill="#fff" stroke="#10223a" stroke-width="1.6"/></svg>
+    </div>
+    <div>
+      <h1>Get Around</h1>
+      <p id="region" class="sub">Wien &amp; Niederösterreich</p>
+    </div>
+  </header>
+
+  <div class="body">
+    <div class="search">
+      <input id="q" type="search" placeholder="Search a line (U6, S45, 13A) or station" autocomplete="off" aria-label="Search lines and stations">
+      <ul id="results" class="results" role="listbox" hidden></ul>
+    </div>
+
+    <div id="focus" class="focus" hidden></div>
+
+    <section>
+      <h2>Show</h2>
+      <ul id="layers" class="layers"></ul>
+    </section>
+
+    <section class="legend">
+      <h2>Map key</h2>
+      <div class="key"><svg width="26" height="16"><circle cx="13" cy="8" r="4.5" fill="#fff" stroke="#e3000f" stroke-width="2.4"/></svg>Station</div>
+      <div class="key"><svg width="26" height="16"><circle cx="13" cy="8" r="6.2" fill="#fff" stroke="#111" stroke-width="2.6"/></svg>Interchange (2+ lines)</div>
+      <div class="key"><svg width="26" height="16"><path d="M1 6h24M1 10h24" stroke-width="3.2" stroke="#e2001a"/><path d="M1 10h24" stroke-width="3.2" stroke="#8dc63f"/></svg>Shared track, different colours</div>
+      <div class="key"><svg width="26" height="16"><path d="M1 8h24" stroke-width="4" stroke="#2b2b2b"/></svg>Intercity &amp; regional, combined</div>
+    </section>
+
+    <section class="basemap">
+      <h2>Background</h2>
+      <div class="seg" role="radiogroup">
+        <button data-base="light" role="radio" aria-checked="true">Light</button>
+        <button data-base="dark" role="radio" aria-checked="false">Dark</button>
+        <button data-base="none" role="radio" aria-checked="false">Plain</button>
+      </div>
+    </section>
+
+    <p id="status" class="status">Loading network…</p>
+    <p class="note">Normal service is shown: the S-Bahn Stammstrecke closure (Sep 2026 – Oct 2027) and its replacement buses are left out.</p>
+  </div>
+</aside>
+
+<div id="info" class="info" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-polylineoffset@1.1.1/leaflet.polylineoffset.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

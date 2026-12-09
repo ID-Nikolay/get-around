@@ -1,0 +1,41 @@
+// Get Around — build configuration
+// Add more Austrian states here later (AT-1 Burgenland, AT-2 Kärnten, AT-4 Oberösterreich,
+// AT-5 Salzburg, AT-6 Steiermark, AT-7 Tirol, AT-8 Vorarlberg).
+export const STATES = [
+  { code: 'AT-9', id: 'wien', name: 'Wien' },
+  { code: 'AT-3', id: 'noe',  name: 'Niederösterreich' },
+];
+
+// Bounding box (south, west, north, east) used to clip geometry of long-distance
+// routes that leave the covered states (e.g. Railjets to Munich or Budapest).
+export const BBOX = [47.40, 14.40, 49.05, 17.20];
+
+export const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
+// Categories, in drawing order (bottom → top).
+// "combine": every route in the category is drawn as one network ("Intercity & regional").
+export const CATEGORIES = {
+  bus:       { label: 'Bus',                 colour: '#1f5aa6', combine: false },
+  tram:      { label: 'Tram',                colour: '#d2232a', combine: false },
+  lokalbahn: { label: 'Lokalbahn',           colour: '#1b4f8f', combine: false },
+  rail:      { label: 'Intercity & regional', colour: '#2b2b2b', combine: true  },
+  sbahn:     { label: 'S-Bahn',              colour: '#0a74b9', combine: false },
+  ubahn:     { label: 'U-Bahn',              colour: '#555555', combine: false },
+};
+
+// Official Wiener Linien U-Bahn colours (override OSM tags so they are always right).
+export const UBAHN_COLOURS = {
+  U1: '#e3000f', U2: '#a762a4', U3: '#ee7d00', U4: '#319f49', U5: '#2a9d9e', U6: '#a4693a',
+};
+
+// "Normal service" mode: ignore replacement services created for the
+// S-Bahn Stammstrecke closure (7 Sep 2026 – end of Oct 2027) and other
+// rail-replacement buses, so the map shows the network as if no construction were happening.
+export const NORMAL_SERVICE = {
+  skipRefs: ['VAB 4', 'VAB4', 'VAB 5', 'VAB5', 'SV900', 'SV905', 'SEV'],
+  skipNamePattern: /(schienenersatz|ersatzverkehr|\bSEV\b|replacement|stammstreckensperre|shuttle.*stammstrecke)/i,
+};
