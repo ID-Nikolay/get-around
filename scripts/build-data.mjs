@@ -195,6 +195,71 @@ function lineFor(rel) {
   return lineIndex.get(key);
 }
 
+// S-Bahn lines that run between the same two stations are drawn on one path there, even where their trains
+// use separate tracks (e.g. the S60 from Meidling towards the Hauptbahnhof follows the S1–S4 instead of its own
+// track round the Matzleinsdorf freight yard). For each stretch of a line between two of its stops, if other
+// S-Bahn lines also serve both stations, the stretch follows the path most of them take — from where the two
+// paths meet near the first station to where they last meet near the second, so the line still reaches its
+// own platforms. Only where the paths stay within 1 km of each other and are of similar length.
+function shareStretches(routes, ways) {
+  const geo = wid => ways.get(wid).geometry;
+  const pts = ids => ids.flatMap(wid => geo(wid).map(p => [p.lat, p.lon]));
+  const len = ids => ids.reduce((t, wid) => { const g = geo(wid); for (let k = 1; k < g.length; k++) t += distM([g[k - 1].lat, g[k - 1].lon], [g[k].lat, g[k].lon]); return t; }, 0);
+  const wayDist = (a, b) => { let d = Infinity; const A = geo(a), B = geo(b);
+    for (let i = 0; i < A.length; i += Math.max(1, A.length >> 3)) for (let j = 0; j < B.length; j += Math.max(1, B.length >> 3)) d = Math.min(d, distM([A[i].lat, A[i].lon], [B[j].lat, B[j].lon]));
+    return d; };
+  const wayOf = (r, st) => {   // index in r.ways of the way the stop lies on (or the nearest one)
+    let best = -1, bd = Infinity;
+    r.ways.forEach((wid, i) => { const w = ways.get(wid);
+      if (w.nodes.includes(st.id)) { if (bd > 0) { best = i; bd = 0; } return; }
+      for (const p of w.geometry) { const d = distM([p.lat, p.lon], [st.lat, st.lon]); if (d < bd) { bd = d; best = i; } } });
+    return bd <= 100 ? best : -1;
+  };
+  const S = routes.filter(r => r.cat === 'sbahn' && r.stops.length >= 2);
+  for (const r of S) r.idx = r.stops.map(st => wayOf(r, st));
+  // the stretch of route r between stations a and b (by key, stops within 600 m), as way ids from a to b
+  const stretch = (r, a, b) => {
+    for (let x = 0; x < r.stops.length; x++) for (let y = 0; y < r.stops.length; y++) {
+      if (x === y || r.stops[x].k !== a.k || r.stops[y].k !== b.k || Math.abs(x - y) > 3) continue;
+      if (distM([r.stops[x].lat, r.stops[x].lon], [a.lat, a.lon]) > 600 || distM([r.stops[y].lat, r.stops[y].lon], [b.lat, b.lon]) > 600) continue;
+      const i = r.idx[x], j = r.idx[y]; if (i < 0 || j < 0) continue;
+      return i <= j ? r.ways.slice(i, j + 1) : r.ways.slice(j, i + 1).reverse();
+    }
+    return null;
+  };
+  const edits = [];
+  for (const r of S) for (let q = 0; q + 1 < r.stops.length; q++) {
+    const a = r.stops[q], b = r.stops[q + 1], i0 = r.idx[q], i1 = r.idx[q + 1];
+    if (i0 < 0 || i1 < 0 || i1 < i0 || !a.k || !b.k || a.k === b.k) continue;
+    const mine = r.ways.slice(i0, i1 + 1);
+    // the other lines' paths between these stations; the most common one leads
+    const paths = new Map();
+    for (const o of S) { if (o.li === r.li) continue; const p = stretch(o, a, b); if (!p) continue;
+      const k = p.join(); if (!paths.has(k)) paths.set(k, { p, n: 0 }); paths.get(k).n++; }
+    if (!paths.size) continue;
+    const lead = [...paths.values()].sort((x, y) => y.n - x.n || len(x.p) - len(y.p))[0].p;
+    if (lead.join() === mine.join()) continue;
+    const L1 = len(mine), L2 = len(lead);
+    const leadPts = pts(lead);
+    if (pts(mine).some((p, k) => k % 4 === 0 && leadPts.every(q => distM(p, q) > 1000))) continue;
+    // where the paths meet: first near a, last near b
+    let s = -1, sl = -1, e = -1, el = -1;
+    for (let i = 0; i < mine.length && s < 0; i++) for (let j = 0; j < lead.length; j++) if (wayDist(mine[i], lead[j]) < 60) { s = i; sl = j; break; }
+    for (let i = mine.length - 1; i >= 0 && e < 0; i--) for (let j = lead.length - 1; j >= 0; j--) if (wayDist(mine[i], lead[j]) < 60) { e = i; el = j; break; }
+    if (s < 0 || e < 0 || e < s || el < sl) continue;
+    const between = mine.slice(s + 1, e);
+    // only if the line really runs apart somewhere in between (else nothing to fix)
+    if (!between.some(wid => lead.every(l => wayDist(wid, l) > 40))) continue;
+    edits.push({ r, i0: i0 + s, i1: i0 + e, ids: lead.slice(sl, el + 1) });
+  }
+  const byRoute = new Map(); for (const ed of edits) { if (!byRoute.has(ed.r)) byRoute.set(ed.r, []); byRoute.get(ed.r).push(ed); }
+  for (const [r, list] of byRoute) {
+    list.sort((x, y) => y.i0 - x.i0);   // from the back, so earlier indices stay valid
+    let last = Infinity;
+    for (const ed of list) { if (ed.i1 >= last) continue; r.ways.splice(ed.i0, ed.i1 - ed.i0 + 1, ...ed.ids); last = ed.i0; }
+  }
+}
+
 function buildPack(json, keepRel) {
   const ways = new Map(), nodes = new Map(), rels = [];
   for (const e of json.elements) {
@@ -209,6 +274,7 @@ function buildPack(json, keepRel) {
 
   const wayUse = new Map();      // wayId → Map(group → Set(line))
   const stopsRaw = [];           // {name, lat, lon, line, cat}
+  const routes = [];             // {li, g, cat, ways: [wayId in order], stops: [{id, k, lat, lon}]}
   let used = 0, skipped = 0;
 
   for (const rel of rels) {
@@ -220,17 +286,20 @@ function buildPack(json, keepRel) {
     used++;
     let stops = rel.members.filter(m => m.type === 'node' && /^stop/.test(m.role));
     if (!stops.length) stops = rel.members.filter(m => m.type === 'node' && /^platform/.test(m.role));
-    for (const m of rel.members) {
-      if (m.type !== 'way' || /platform|stop/.test(m.role) || !ways.has(m.ref)) continue;
-      if (!wayUse.has(m.ref)) wayUse.set(m.ref, new Map());
-      const u = wayUse.get(m.ref);
-      if (!u.has(g)) u.set(g, new Set());
-      u.get(g).add(li);
-    }
+    const route = { li, g, cat: L.c, ways: rel.members.filter(m => m.type === 'way' && !/platform|stop/.test(m.role) && ways.has(m.ref)).map(m => m.ref), stops: [] };
     for (const m of stops) {
       const n = nodes.get(m.ref); if (!n || !n.tags?.name) continue;
       stopsRaw.push({ name: norm(n.tags.name), lat: n.lat, lon: n.lon, line: li, cat: L.c });
+      route.stops.push({ id: m.ref, k: stationKey(n.tags.name), lat: n.lat, lon: n.lon });
     }
+    routes.push(route);
+  }
+  shareStretches(routes, ways);
+  for (const r of routes) for (const wid of r.ways) {
+    if (!wayUse.has(wid)) wayUse.set(wid, new Map());
+    const u = wayUse.get(wid);
+    if (!u.has(r.g)) u.set(r.g, new Set());
+    u.get(r.g).add(r.li);
   }
 
   // --- merge ways with identical signature into chains ---

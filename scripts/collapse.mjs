@@ -294,7 +294,7 @@ function splitAt(pts, s) {
   return [pts.slice(0, k).concat([Q]), [Q].concat(pts.slice(k))];
 }
 function polish(pieces) {
-  let P = pieces.map(p => ({ pts: p.pts, t: new Set(toks(p.key)) })).filter(p => p.t.size && p.pts.length >= 2);
+  let P = pieces.map(p => ({ pts: p.pts, t: new Set(toks(p.key)) })).filter(p => p.t.size && p.pts.length >= 2 && plen(p.pts) >= 5);   // stubs shorter than 5 m only confuse the junctions
   const EPS = 3, end = (p, i) => i ? p.pts[p.pts.length - 1] : p.pts[0];
   const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < EPS;
   const at = (tok, q) => P.flatMap(p => p.t.has(tok) ? [0, 1].filter(i => same(end(p, i), q)).map(i => [p, i]) : []);
@@ -312,6 +312,25 @@ function polish(pieces) {
         if (o.length !== 1 || chain.includes(o[0][0])) break;
         p = o[0][0]; i = 1 - o[0][1]; chain.push(p); L += plen(p.pts);
       }
+    }
+  }
+  // isolated fragments: a short stretch of a line, joined to nothing of the same line at either end, next to
+  // where the line runs anyway (a station track used by one direction) — the line is drawn on its main path
+  for (const tok of allToks()) {
+    const seen = new Set();
+    for (const p0 of P.filter(p => p.t.has(tok))) {
+      if (seen.has(p0)) continue;
+      // collect the connected run of pieces with this line
+      const run = [p0], stack = [p0]; seen.add(p0); let free = 0;
+      while (stack.length) { const p = stack.pop();
+        for (const i of [0, 1]) { const o = at(tok, end(p, i)).filter(([q]) => q !== p); if (!o.length) free++;
+          for (const [q] of o) if (!seen.has(q)) { seen.add(q); run.push(q); stack.push(q); } } }
+      const L = run.reduce((t, p) => t + plen(p.pts), 0);
+      if (L > 600 || free < 2) continue;
+      const others = P.filter(p => p.t.has(tok) && !run.includes(p));
+      if (!others.length) continue;
+      const close = run.every(p => resample(p.pts, 20).every(q => others.some(o => o.pts.some((r, k) => k > 0 && segDist(q, o.pts[k - 1], r) < 200))));
+      if (close) for (const p of run) p.t.delete(tok);
     }
   }
   P = P.filter(p => p.t.size);
