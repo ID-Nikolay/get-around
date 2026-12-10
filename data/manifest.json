@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T13:14:38.359Z",
+ "generated": "2026-12-10T14:14:36.369Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,20 +19,20 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 238405,
+   "bytes": 227038,
    "routes": 234,
    "skippedReplacement": 2,
-   "segments": 821,
+   "segments": 556,
    "stations": 965
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 795386,
+   "bytes": 792838,
    "routes": 1063,
    "skippedReplacement": 4,
-   "segments": 4243,
+   "segments": 4170,
    "stations": 2866
   },
   {
