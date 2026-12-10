@@ -169,7 +169,7 @@ function collapseFamily(strokes, tol) {
     const use = new Map(); for (const [g, ls] of l.sig) use.set(g, new Set(ls));
     pieces.push({ pts: [pos(l.a), pos(l.b)], key: sigKey(use) });
   }
-  return chain(pieces).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
+  return tidyEnds(chain(pieces)).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
     .filter(s => s.ll.length >= 2);
 }
 
@@ -204,6 +204,49 @@ function chain(pieces) {
     }
   }
   return out;
+}
+
+// Where lines part, merged tracks can leave short spikes (the line runs to the branch point and back)
+// and branches that stop a few metres short of the line they leave. Remove the spikes, then attach each
+// dangling end to the nearest end of a piece with more lines, so branches leave cleanly.
+const SNAP = 60;
+function tidyEnds(pieces) {
+  for (const p of pieces) p.pts = despike(p.pts);
+  const weight = p => JSON.parse(p.key).reduce((t, [, ls]) => t + 1 + ls.length / 1000, 0);
+  const ends = [];
+  pieces.forEach(p => { if (p.pts.length >= 2) ends.push({ p, i: 0 }, { p, i: -1 }); });
+  const at = e => e.i === 0 ? e.p.pts[0] : e.p.pts[e.p.pts.length - 1];
+  const set = (e, q) => { if (e.i === 0) e.p.pts[0] = q; else e.p.pts[e.p.pts.length - 1] = q; };
+  const grid = new Map(), gk = (x, y) => Math.floor(x / SNAP) + ',' + Math.floor(y / SNAP);
+  ends.forEach(e => { const [x, y] = at(e); const k = gk(x, y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(e); });
+  const near = (e, r) => { const [x, y] = at(e), out = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const o of grid.get((Math.floor(x / SNAP) + dx) + ',' + (Math.floor(y / SNAP) + dy)) || []) {
+      if (o === e) continue; const q = at(o), d = Math.hypot(q[0] - x, q[1] - y); if (d <= r) out.push([o, d]); }
+    return out; };
+  for (const e of ends.slice().sort((a, b) => weight(a.p) - weight(b.p))) {   // weakest first
+    // join the end of the strongest nearby piece with more lines (ends of equally strong pieces join if they are not joined yet)
+    const all = near(e, SNAP).filter(([o]) => o.p !== e.p);
+    let cand = all.filter(([o]) => weight(o.p) > weight(e.p));
+    if (!cand.length && !all.some(([, d]) => d <= 1)) cand = all.filter(([o]) => weight(o.p) === weight(e.p));
+    cand.sort((a, b) => weight(b[0].p) - weight(a[0].p) || a[1] - b[1]);  // strongest piece first, then closest
+    if (cand.length) set(e, at(cand[0][0]).slice());
+  }
+  return pieces.filter(p => p.pts.length >= 2);
+}
+// remove spikes: points where the line turns back on itself (> 110°) with a short arm (< 60 m)
+function despike(pts) {
+  const d = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let changed = true, guard = 0;
+  while (changed && pts.length > 2 && guard++ < 20) {
+    changed = false;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+      const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
+      if (!lu || !lv) { pts.splice(i, 1); changed = true; break; }
+      if ((u[0] * v[0] + u[1] * v[1]) / (lu * lv) < -0.34 && Math.min(lu, lv) < 60) { pts.splice(i, 1); changed = true; break; }
+    }
+  }
+  return pts;
 }
 
 function resample(pts, step) {
