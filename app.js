@@ -161,6 +161,56 @@ function prepareSegments(pack) {
     // leaflet-polylineoffset puts positive offsets on the left, i.e. the last stroke is the leftmost
     S.ord = S.s.slice().sort(cmp).reverse();
   }
+  // junctions, for joining strokes across segment ends (drawLines → joinOffset)
+  pack.at = at;
+  for (const S of segs) { S.jh = head(S); S.jt = tail(S); }
+}
+
+// ---------- joining side-by-side strokes ----------
+// Where a line leaves (or joins) a bundle, its own segment is drawn centred, but inside the bundle it is
+// offset to one side, so the two ends would not meet. The segment with fewer strokes eases its offset over
+// its first/last few pixels to the line's place in the bigger bundle, so every colour runs on unbroken.
+const visOrd = (pack, S) => S.ord.filter(([g]) => catVisible(pack.groups[g].c));
+// offset (in stroke widths, in seg's direction) of group g in the biggest bundle at one end of seg; null if none is bigger
+function joinOffset(pack, seg, g, n, atTail) {
+  const k = atTail ? seg.jt : seg.jh;
+  let best = null, bn = n;
+  for (const T of pack.at.get(k) || []) {
+    if (T === seg || T.jh === T.jt) continue;
+    const tv = visOrd(pack, T), j = tv.findIndex(([h]) => h === g);
+    if (j < 0 || tv.length <= bn) continue;
+    const same = atTail ? T.jh === k : T.jt === k;   // T carries on in seg's direction
+    bn = tv.length; best = (same ? 1 : -1) * (j - (tv.length - 1) / 2);
+  }
+  return best;
+}
+// the stroke's points, offset sideways by `own` stroke widths, easing to `oh` / `ot` at the head / tail
+// (same side convention as leaflet-polylineoffset: positive = right of the direction of travel on screen)
+function easedLine(ll, w, own, oh, ot) {
+  const z = map.getZoom();
+  let P = ll.map(p => map.project(p, z));
+  const len = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + pts[i].distanceTo(pts[i - 1])); return c; };
+  let cum = len(P); const total = cum[cum.length - 1];
+  const R = Math.min(8 * w, total / ((oh != null) + (ot != null) || 1));
+  // extra points where the easing ends, so it does not stretch over a long straight
+  for (const at of [oh != null ? R : null, ot != null ? total - R : null]) {
+    if (at == null || at <= 0 || at >= total) continue;
+    const i = cum.findIndex(c => c >= at); if (i <= 0 || cum[i] - at < .5 || at - cum[i - 1] < .5) continue;
+    const t = (at - cum[i - 1]) / (cum[i] - cum[i - 1]);
+    P.splice(i, 0, L.point(P[i - 1].x + (P[i].x - P[i - 1].x) * t, P[i - 1].y + (P[i].y - P[i - 1].y) * t));
+    cum = len(P);
+  }
+  const off = s => { let o = own; if (oh != null) o += (oh - own) * Math.max(0, 1 - s / R); if (ot != null) o += (ot - own) * Math.max(0, 1 - (total - s) / R); return o * w; };
+  const nrm = (a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); return l ? [-dy / l, dx / l] : null; };
+  return P.map((p, i) => {
+    const n1 = i > 0 ? nrm(P[i - 1], p) : null, n2 = i < P.length - 1 ? nrm(p, P[i + 1]) : null;
+    let nx = (n1 ? n1[0] : 0) + (n2 ? n2[0] : 0), ny = (n1 ? n1[1] : 0) + (n2 ? n2[1] : 0);
+    const l = Math.hypot(nx, ny); if (!l) return map.unproject(p, z);
+    // mitre: keep the offset width through bends (capped at 2× on sharp corners)
+    const k = n1 && n2 ? Math.min(2, 1 / Math.max(.5, (n1[0] * n2[0] + n1[1] * n2[1] + 1) / 2) ** .5) : 1;
+    const o = off(cum[i]) * k;
+    return map.unproject(L.point(p.x + nx / l * o, p.y + ny / l * o), z);
+  });
 }
 
 // ---------- drawing ----------
@@ -185,11 +235,17 @@ function drawLines() {
       vis.forEach(([g, ls], i) => {
         const grp = pack.groups[g];
         const w = baseWidth(z) * CAT_WIDTH[grp.c];
-        const pl = L.polyline(seg.ll, { renderer: renderers[grp.c], color: grp.col, weight: w, opacity: focusLine == null ? .95 : .18, lineCap: 'round', lineJoin: 'round', offset: (i - (vis.length - 1) / 2) * w, smoothFactor: 1.2 });
+        const own = i - (vis.length - 1) / 2;
+        // ends that join a bigger bundle ease into this line's place in it
+        let oh = joinOffset(pack, seg, g, vis.length, false), ot = joinOffset(pack, seg, g, vis.length, true);
+        if (oh != null && Math.abs(oh - own) < .01) oh = null;
+        if (ot != null && Math.abs(ot - own) < .01) ot = null;
+        const eased = oh != null || ot != null ? () => easedLine(seg.ll, baseWidth(map.getZoom()) * CAT_WIDTH[grp.c], own, oh, ot) : null;
+        const pl = L.polyline(eased ? eased() : seg.ll, { renderer: renderers[grp.c], color: grp.col, weight: w, opacity: focusLine == null ? .95 : .18, lineCap: 'round', lineJoin: 'round', offset: eased ? 0 : own * w, smoothFactor: eased ? 0 : 1.2 });
         pl.on('click', e => { L.DomEvent.stop(e); showSegmentInfo(grp, ls, seg, pack); });
         pl.bindTooltip(() => tipFor(grp, ls), { sticky: true, className: 'line-tip', direction: 'top', offset: [0, -6] });
         lineGroup.addLayer(pl);
-        lineLayers.push({ pl, cat: grp.c, i, n: vis.length, w: CAT_WIDTH[grp.c] });
+        lineLayers.push({ pl, cat: grp.c, i, n: vis.length, w: CAT_WIDTH[grp.c], eased });
       });
     }
   }
@@ -201,7 +257,10 @@ function restyle() {
   // categories that appear/disappear at this zoom need a redraw
   const sig = CAT_ORDER.map(catVisible).join();
   if (sig !== restyle.sig) { restyle.sig = sig; drawLines(); drawStations(); return; }
-  for (const L1 of lineLayers) { const w = baseWidth(z) * L1.w; L1.pl.setStyle({ weight: w }); L1.pl.setOffset((L1.i - (L1.n - 1) / 2) * w); }
+  for (const L1 of lineLayers) {
+    const w = baseWidth(z) * L1.w; L1.pl.setStyle({ weight: w });
+    if (L1.eased) L1.pl.setLatLngs(L1.eased()); else L1.pl.setOffset((L1.i - (L1.n - 1) / 2) * w);
+  }
   drawStations();
   drawFocus();
 }

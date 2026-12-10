@@ -18,6 +18,7 @@ const STEP = 8;          // resample tracks every 8 m
 const MIN_RUN = 4;       // a parallel stretch must be ≥ 4 points (~30 m) to count (stops crossings from snapping)
 const MAX_GAP = 4;       // short non-parallel gaps inside a shared stretch are bridged
 const PARALLEL = 0.8;    // |cos| between directions to count as running alongside
+const RELEASE = 100;     // a branch takes back at most 100 points (~800 m) of its own track before it parts
 
 export function collapseTracks(groups, segments, cfg) {
   const out = [];
@@ -83,7 +84,16 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true) {
       }
       return best;
     });
-    // 2. drop short matched runs in the middle (crossings, brushing past another track)
+    // 2a. where a track leaves the line for good, it often runs alongside on its own tracks first (e.g. the
+    //     S45 next to the Westbahn at Penzing). Those points were matched, but they are further than `centre`
+    //     from the line: give them back to the branch, so it follows its own track from where it really parts.
+    runs(m, x => x == null).forEach(([a, b]) => {
+      if (b - a <= MAX_GAP && a > 0 && b < m.length) return;   // short gap, bridged below: not a split
+      const far = k => m[k] && Math.hypot(m[k].x - pts[k][0], m[k].y - pts[k][1]) > centre;
+      for (let k = a - 1, n = 0; k >= 0 && n < RELEASE && far(k); k--, n++) m[k] = null;
+      for (let k = b, n = 0; k < m.length && n < RELEASE && far(k); k++, n++) m[k] = null;
+    });
+    // 2b. drop short matched runs in the middle (crossings, brushing past another track)
     runs(m, x => x != null).forEach(([a, b]) => { if (b - a < MIN_RUN && a > 0 && b < m.length) for (let i = a; i < b; i++) m[i] = null; });
     // 3. walk the stroke
     const newPolys = [];
@@ -238,18 +248,23 @@ function tidyEnds(pieces) {
     let cand = all.filter(([o]) => weight(o.p) > weight(e.p));
     if (!cand.length && !all.some(([, d]) => d <= 1)) cand = all.filter(([o]) => weight(o.p) === weight(e.p));
     cand.sort((a, b) => weight(b[0].p) - weight(a[0].p) || a[1] - b[1]);  // strongest piece first, then closest
-    if (cand.length) { set(e, at(cand[0][0]).slice()); e.parent = cand[0][0]; }
+    if (cand.length) { e.orig = at(e).slice(); set(e, at(cand[0][0]).slice()); e.parent = cand[0][0]; }
   }
   // branches leave the line they split from along a curve that starts in that line's direction
+  const extra = [];
   for (const e of ends) {
     if (!e.parent) continue;
+    if (splitOff(e)) continue;
     const pts = e.i === 0 ? e.p.pts : e.p.pts.slice().reverse();
     const J = pts[0], mp = e.parent.i === 0 ? e.parent.p.pts : e.parent.p.pts.slice().reverse(); // mp[0] = J
     const back = alongPoint(mp, 40); if (!back) continue;
     let dir = [J[0] - back[0], J[1] - back[1]]; const ld = Math.hypot(...dir); if (!ld) continue; dir = [dir[0] / ld, dir[1] / ld];
-    // end of the curve: ~150 m along the branch (at most half its length)
+    // end of the curve: far enough along the branch to bridge the gap to its own track (3 × the gap, at
+    // least 40 m, at most 150 m and half the branch) — the rest of the branch keeps its real course, so a
+    // branch that already leaves along its own curve (S45 at Penzing) is not cut short by a made-up one
     let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-    const L = Math.min(150, len / 2); if (L < 10) continue;
+    const gap = Math.max(Math.hypot(e.orig[0] - J[0], e.orig[1] - J[1]), pts.length > 1 ? Math.hypot(pts[1][0] - J[0], pts[1][1] - J[1]) : 0);
+    const L = Math.min(150, len / 2, Math.max(40, 3 * gap)); if (L < 10) continue;
     let acc = 0, k = 1;
     for (; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc + d >= L) break; acc += d; }
     if (k >= pts.length) continue;
@@ -265,7 +280,72 @@ function tidyEnds(pieces) {
     const out = curve.concat(pts.slice(k + 1));
     e.p.pts = e.i === 0 ? out : out.reverse();
   }
-  return pieces.filter(p => p.pts.length >= 2);
+  return pieces.concat(extra).filter(p => p.pts.length >= 2);
+
+  // A line that leaves a bundle it was part of (S45 leaving the Westbahn at Penzing) often runs beside
+  // the bundle on its own track and curves away gently, so the merged tracks part later than the real
+  // tracks do. Move the split back along the bundle to where a smooth curve from the bundle meets the
+  // branch's own track: the bundle ends there, the other lines carry on without the branch line, and the
+  // branch follows its real course from there. Returns false when this does not apply.
+  function splitOff(e) {
+    const P = e.parent.p;
+    const rest = withoutLines(P.key, e.p.key); if (!rest) return false;   // the branch line is not in the bundle
+    const mp = e.parent.i === 0 ? P.pts : P.pts.slice().reverse();      // mp[0] = J, then into the bundle
+    const pts = e.i === 0 ? e.p.pts : e.p.pts.slice().reverse();          // pts[0] = J, then along the branch
+    const bp = [e.orig || pts[0], ...pts.slice(1)];                         // the branch's own track
+    // only where the bundle really forks: the other lines carry on from here, and turn less than the branch
+    const sib = ends.find(o => o !== e && o.parent === e.parent && o.p.key === rest); if (!sib) return false;
+    const back = alongPoint(mp, 40), fwd = back && unit([mp[0][0] - back[0], mp[0][1] - back[1]]); if (!fwd) return false;
+    const heading = x => { const q = x.i === 0 ? x.p.pts : x.p.pts.slice().reverse(), f = alongPoint(q, 60), d = f && unit([f[0] - q[0][0], f[1] - q[0][1]]); return d ? d[0] * fwd[0] + d[1] * fwd[1] : 1; };
+    if (heading(e) >= heading(sib)) return false;
+    // where the curve meets the branch (O, within its first 80 m: the start can still be a straight stub
+    // from the merge) and where it leaves the bundle (Q, up to 250 m back): the chord should halve the turn
+    let best = null;
+    for (let o = 0, run = 0; o < bp.length - 1 && run <= 80; run += Math.hypot(bp[o + 1][0] - bp[o][0], bp[o + 1][1] - bp[o][1]), o++) {
+      const O = bp[o], ahead = alongPoint(bp.slice(o), 30);
+      const b = ahead && unit([ahead[0] - O[0], ahead[1] - O[1]]); if (!b) continue;
+      for (let s = 0; s <= 250; s += 4) {
+        const Q = alongPoint(mp, s), Q2 = alongPoint(mp, s + 20); if (!Q || !Q2) break;
+        const a = unit([Q[0] - Q2[0], Q[1] - Q2[1]]), c = unit([O[0] - Q[0], O[1] - Q[1]]), h = a && unit([a[0] + b[0], a[1] + b[1]]);
+        if (!a || !c || !h || c[0] * a[0] + c[1] * a[1] <= 0 || a[0] * b[0] + a[1] * b[1] > 0.985) continue;
+        const score = 1 - (c[0] * h[0] + c[1] * h[1]);
+        if (!best || score < best.score - 1e-4) best = { s, Q, a, o, O, b, score };
+      }
+    }
+    if (!best || best.score > 0.02 || best.s < 8) return false;            // no smooth fit, or already right
+    const { s, Q, a, o, O, b } = best;
+    // cut the bundle at Q: J…Q keeps only the other lines
+    let acc = 0, k = 1;
+    for (; k < mp.length; k++) { const d = Math.hypot(mp[k][0] - mp[k - 1][0], mp[k][1] - mp[k - 1][1]); if (acc + d >= s) break; acc += d; }
+    if (k >= mp.length - 1) return false;                                   // the bundle is shorter than that
+    const near = mp.slice(0, k).concat([Q]), far = [Q].concat(mp.slice(k));
+    P.pts = e.parent.i === 0 ? far : far.reverse();
+    const piece = { pts: near, key: rest }; extra.push(piece);
+    // other pieces that joined the bundle here: those with only the remaining lines now join the cut-off
+    // part (they stay where they are), the others move to the new split point
+    for (const x of ends) {
+      if (x === e || x.parent !== e.parent) continue;
+      if (x.p.key === rest || withoutLines(rest, x.p.key)) x.parent = { p: piece, i: 0 };
+      else set(x, Q.slice());
+    }
+    // the branch: curve from Q (along the bundle) to O (along its own track), then its own track
+    const el = Math.hypot(O[0] - Q[0], O[1] - Q[1]);
+    const C1 = [Q[0] + a[0] * el * 0.4, Q[1] + a[1] * el * 0.4], C2 = [O[0] - b[0] * el * 0.4, O[1] - b[1] * el * 0.4];
+    const curve = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12, u = 1 - t;
+      curve.push([u ** 3 * Q[0] + 3 * u * u * t * C1[0] + 3 * u * t * t * C2[0] + t ** 3 * O[0], u ** 3 * Q[1] + 3 * u * u * t * C1[1] + 3 * u * t * t * C2[1] + t ** 3 * O[1]]); }
+    const out = curve.concat(bp.slice(o + 1));
+    e.p.pts = e.i === 0 ? out : out.reverse();
+    return true;
+  }
+}
+const unit = v => { const l = Math.hypot(v[0], v[1]); return l > 1e-9 ? [v[0] / l, v[1] / l] : null; };
+// the lines of key `a` without those of key `b`; null if b has a line that a does not, or nothing is left
+function withoutLines(a, b) {
+  const A = JSON.parse(a), B = new Map(JSON.parse(b).map(([g, ls]) => [g, new Set(ls)]));
+  for (const [g, ls] of B) { const ga = A.find(x => x[0] === g); if (!ga || [...ls].some(l => !ga[1].includes(l))) return null; }
+  const out = A.map(([g, ls]) => [g, ls.filter(l => !(B.get(g) || new Set()).has(l))]).filter(([, ls]) => ls.length);
+  return out.length ? JSON.stringify(out) : null;
 }
 // point ~dist metres along pts from pts[0] (null if the line is shorter)
 function alongPoint(pts, dist) {

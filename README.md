@@ -10,6 +10,7 @@ An interactive map of the public transport network — trains, S-Bahn, U-Bahn, L
 - **Intercity and regional trains** (Railjet, IC, REX, R, CJX …) are combined: each track is drawn once, and clicking it lists every service that uses it.
 - **S-Bahn, U-Bahn, Lokalbahn, tram and bus lines** are named individually.
 - **Same colour on the same track → one line.** Lines with different colours on the same track are drawn side by side.
+- **Lines part where their tracks part.** A line that leaves a bundle (e.g. the S45 leaving the Westbahn at Penzing) follows its own track from where it really separates, and where a line joins a side-by-side bundle its stroke runs straight into its place in it, without a break.
 - **Normal service.** The S-Bahn Stammstrecke closure (Sep 2026 – Oct 2027) is ignored: its replacement buses (SV900, SV905, VAB 4, VAB 5, Schienenersatzverkehr) are left out, and the S-Bahn lines through the Stammstrecke (S1, S2, S3, S4, S7), the CAT and every other train that stopped at Wien Mitte, Rennweg or Quartier Belvedere are taken from OpenStreetMap as it was on 6 Sep 2026, the day before the closure.
 - **City Airport Train (CAT)** Wien Mitte – Flughafen Wien is its own line and layer, in CAT green.
 
