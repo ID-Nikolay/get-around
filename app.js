@@ -1,10 +1,10 @@
 // Get Around — map app
 {
-const CAT_ORDER = ['bus', 'tram', 'lokalbahn', 'rail', 'sbahn', 'ubahn']; // bottom → top
-const CAT_DEFAULT = { bus: false, tram: true, lokalbahn: true, rail: true, sbahn: true, ubahn: true };
-const CAT_MINZOOM = { bus: 12, tram: 11, lokalbahn: 8, rail: 7, sbahn: 8, ubahn: 10 };
-const CAT_WIDTH = { bus: .6, tram: .75, lokalbahn: .9, rail: 1, sbahn: 1, ubahn: 1.15 };
-const RAPID = new Set(['rail', 'sbahn', 'ubahn', 'lokalbahn']);
+const CAT_ORDER = ['bus', 'tram', 'lokalbahn', 'rail', 'airport', 'sbahn', 'ubahn']; // bottom → top
+const CAT_DEFAULT = { bus: false, tram: true, lokalbahn: true, rail: true, airport: true, sbahn: true, ubahn: true };
+const CAT_MINZOOM = { bus: 12, tram: 11, lokalbahn: 8, rail: 7, airport: 8, sbahn: 8, ubahn: 10 };
+const CAT_WIDTH = { bus: .6, tram: .75, lokalbahn: .9, rail: 1, airport: 1, sbahn: 1, ubahn: 1.15 };
+const RAPID = new Set(['rail', 'airport', 'sbahn', 'ubahn', 'lokalbahn']);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -243,7 +243,7 @@ map.on('click', () => { $('#info').hidden = true; });
 // ---------- layer list ----------
 function renderLayerList() {
   const counts = {}; lines.forEach(l => counts[l.c] = (counts[l.c] || 0) + 1);
-  $('#layers').innerHTML = CAT_ORDER.slice().reverse().map(c => `<li><label><input type="checkbox" data-cat="${c}" ${enabled[c] ? 'checked' : ''}><span class="sw" style="background:${esc(cats[c].colour)}"></span>${esc(cats[c].label)}</label><span class="count">${c === 'rail' ? (counts[c] || 0) + ' services' : (counts[c] || 0) + ' lines'}</span></li>`).join('');
+  $('#layers').innerHTML = CAT_ORDER.slice().reverse().filter(c => cats[c]).map(c => `<li><label><input type="checkbox" data-cat="${c}" ${enabled[c] ? 'checked' : ''}><span class="sw" style="background:${esc(cats[c].colour)}"></span>${esc(cats[c].label)}</label><span class="count">${c === 'rail' ? (counts[c] || 0) + ' services' : (counts[c] || 0) + ' lines'}</span></li>`).join('');
   document.querySelectorAll('[data-cat]').forEach(cb => cb.onchange = async () => {
     enabled[cb.dataset.cat] = cb.checked; store.set('enabled', enabled);
     if (cb.dataset.cat === 'bus' && cb.checked) await loadBuses();

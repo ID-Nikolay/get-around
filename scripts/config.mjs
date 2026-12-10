@@ -23,6 +23,7 @@ export const CATEGORIES = {
   tram:      { label: 'Tram',                colour: '#d2232a', combine: false },
   lokalbahn: { label: 'Lokalbahn',           colour: '#1b4f8f', combine: false },
   rail:      { label: 'Intercity & regional', colour: '#2b2b2b', combine: true  },
+  airport:   { label: 'City Airport Train',  colour: '#6cb33f', combine: false },
   sbahn:     { label: 'S-Bahn',              colour: '#0a74b9', combine: false },
   ubahn:     { label: 'U-Bahn',              colour: '#555555', combine: false },
 };
@@ -38,4 +39,15 @@ export const UBAHN_COLOURS = {
 export const NORMAL_SERVICE = {
   skipRefs: ['VAB 4', 'VAB4', 'VAB 5', 'VAB5', 'SV900', 'SV905', 'SEV'],
   skipNamePattern: /(schienenersatz|ersatzverkehr|\bSEV\b|replacement|stammstreckensperre|shuttle.*stammstrecke)/i,
+};
+
+// Routes through the S-Bahn Stammstrecke (Floridsdorf – Praterstern – Wien Mitte – Rennweg –
+// Quartier Belvedere – Hauptbahnhof – Meidling) and the CAT (Wien Mitte – Flughafen) were changed
+// or removed in OpenStreetMap for the closure. They are rebuilt from OpenStreetMap as it was
+// the day before the closure started, so the map shows normal service.
+export const PRE_CLOSURE = {
+  date: '2026-09-06T00:00:00Z',
+  bbox: [48.10, 16.15, 48.34, 16.60],                 // Vienna
+  refs: ['S1', 'S2', 'S3', 'S4', 'S7', 'CAT'],         // these lines are always taken from that date
+  stations: /wien mitte|rennweg|quartier belvedere/i,  // …and every other train that stopped on the Stammstrecke
 };

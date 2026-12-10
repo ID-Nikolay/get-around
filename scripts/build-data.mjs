@@ -14,7 +14,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE } from './config.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.join(ROOT, 'data');
@@ -35,6 +35,13 @@ out geom qt;
 node(r.r)(${bbox});
 out qt;`,
 };
+queries.preClosure = `[out:json][timeout:900][maxsize:1073741824][date:"${PRE_CLOSURE.date}"];
+rel(${PRE_CLOSURE.bbox.join(',')})["type"="route"]["route"="train"]->.r;
+.r out body;
+way(r.r)(${bbox});
+out geom qt;
+node(r.r)(${bbox});
+out qt;`;
 for (const s of STATES) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${areaOf([s.code])}
@@ -88,6 +95,7 @@ function classify(t) {
   const ref = norm(t.ref);
   const name = norm(t.name);
   if (/^U\s?\d$/i.test(ref)) return { cat: 'ubahn', ref: ref.replace(/\s/g, '').toUpperCase() };
+  if (/^CAT$/i.test(ref) || /city ?airport ?train/i.test(`${name} ${t.operator || ''}`)) return { cat: 'airport', ref: 'CAT' };
   if (route === 'subway') return { cat: 'ubahn', ref: ref || name };
   if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lokalbahn', ref: 'WLB' };
   if (route === 'light_rail') return { cat: 'lokalbahn', ref: ref || name };
@@ -123,6 +131,7 @@ function skipRoute(t) {
 
 function colourFor(cat, ref, t) {
   if (cat === 'rail') return CATEGORIES.rail.colour; // combined network, one colour
+  if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref]) return UBAHN_COLOURS[ref];
   let c = norm(t.colour).toLowerCase();
   const named = { red: '#d2232a', blue: '#1f5aa6', green: '#319f49', yellow: '#f2c200', orange: '#ee7d00', purple: '#8e3f97', brown: '#8b5a2b', black: '#222222', grey: '#777777', gray: '#777777' };
@@ -161,7 +170,7 @@ const distM = (a, b) => {
 // lines: shared registry so ids are stable across packs
 const lines = [];           // {c: cat, r: ref, n: name, col: colour}
 const lineIndex = new Map(); // key → idx
-const rank = { ubahn: 6, sbahn: 5, rail: 4, lokalbahn: 3, tram: 2, bus: 1 };
+const rank = { ubahn: 6, sbahn: 5, airport: 5, rail: 4, lokalbahn: 3, tram: 2, bus: 1 };
 
 function lineFor(rel) {
   const t = rel.tags || {};
@@ -274,13 +283,62 @@ function buildPack(json, keepRel) {
   return { groups, segments, stations, used, skipped };
 }
 
+// ---------- normal service on the Stammstrecke ----------
+// Replace routes that were changed for the closure with their versions from before it.
+function restorePreClosure(cur, old) {
+  const oNodes = new Map(), oWays = new Map(), oRels = [];
+  for (const e of old.elements) {
+    if (e.type === 'node') oNodes.set(e.id, e);
+    else if (e.type === 'way' && e.geometry) oWays.set(e.id, e);
+    else if (e.type === 'relation') oRels.push(e);
+  }
+  const refKey = t => { const c = classify(t); return `${c.cat}|${t.network || ''}|${c.ref}`; };
+  const pick = oRels.filter(r => {
+    const t = r.tags || {}; if (skipRoute(t)) return false;
+    const { cat, ref } = classify(t);
+    if ((cat === 'sbahn' || cat === 'airport') && PRE_CLOSURE.refs.includes(ref)) return true;
+    return r.members.some(m => m.type === 'node' && /^(stop|platform)/.test(m.role) && PRE_CLOSURE.stations.test(oNodes.get(m.ref)?.tags?.name || ''));
+  });
+  const ids = new Set(pick.map(r => r.id));
+  const keys = new Set(pick.filter(r => ['sbahn', 'airport'].includes(classify(r.tags || {}).cat)).map(r => refKey(r.tags)));
+  const cNodes = new Map(), cWays = new Map();
+  const out = [];
+  let dropped = 0;
+  for (const e of cur.elements) {
+    if (e.type === 'relation' && (ids.has(e.id) || (['sbahn', 'airport'].includes(classify(e.tags || {}).cat) && keys.has(refKey(e.tags || {}))))) { dropped++; continue; }
+    if (e.type === 'node') cNodes.set(e.id, e);
+    if (e.type === 'way') cWays.set(e.id, e);
+    out.push(e);
+  }
+  // Old ways: reuse the current way when the track is unchanged (so shared tracks stay one stroke);
+  // otherwise keep the old geometry under a separate id.
+  const remap = new Map();
+  for (const r of pick) for (const m of r.members) {
+    if (m.type !== 'way' || remap.has(m.ref) || !oWays.has(m.ref)) continue;
+    const w = oWays.get(m.ref), c = cWays.get(m.ref);
+    if (c && c.nodes.join() === w.nodes.join()) remap.set(m.ref, m.ref);
+    else { const id = -m.ref; remap.set(m.ref, id); out.push({ ...w, id }); }
+  }
+  for (const [id, n] of oNodes) if (!cNodes.has(id)) out.push(n);
+  for (const r of pick) out.push({ ...r, members: r.members.map(m => m.type === 'way' && remap.has(m.ref) ? { ...m, ref: remap.get(m.ref) } : m) });
+  console.log(`[preClosure] restored ${pick.length} routes from ${PRE_CLOSURE.date} (replacing ${dropped} current ones): ${[...new Set(pick.map(r => classify(r.tags || {}).ref))].sort().join(', ')}`);
+  return { json: { ...cur, elements: out }, restored: pick.length };
+}
+
 // ---------- main ----------
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', states: STATES.map(({ id, name, code }) => ({ id, name, code })), normalService: true, packs: [] };
 fs.mkdirSync(OUT, { recursive: true });
 
-const railJson = await overpass('rail', queries.rail);
+let railJson = await overpass('rail', queries.rail);
+let restored = 0;
+if (!FROM || fs.existsSync(path.join(FROM, 'preClosure.json'))) {
+  if (!FROM) await sleep(45000);
+  try { ({ json: railJson, restored } = restorePreClosure(railJson, await overpass('preClosure', queries.preClosure))); }
+  catch (e) { console.warn(`::warning::Pre-closure Stammstrecke/CAT routes could not be downloaded (${e.message}); using current OSM data this time.`); }
+}
 const rail = buildPack(railJson, () => true);
 const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];
+manifest.preClosure = { date: PRE_CLOSURE.date, restoredRoutes: restored };
 
 const seenBus = new Set();
 for (const s of STATES) {
