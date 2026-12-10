@@ -28,7 +28,7 @@ export function collapseTracks(groups, segments, cfg) {
       const c = cfg[groups[e[0]].c];
       if (!c) { rest.push(e); continue; }
       const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, strokes: [] });
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: !!c.shared, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -36,7 +36,7 @@ export function collapseTracks(groups, segments, cfg) {
     for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
   }
   // two passes: the second one cleans up tracks that only became parallel after the first merge
-  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, true));
+  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, true, f.polish));
   return out;
 }
 
@@ -44,7 +44,7 @@ export function collapseTracks(groups, segments, cfg) {
 // drawn line towards them (full weight up to centre, fading out by 2 × centre) — a branch that is
 // already leaving still belongs to the line but no longer drags it sideways, so the split point stays
 // on the main line instead of drifting towards the branch.
-function collapseFamily(strokes, tol, centre = tol, tidy = true) {
+function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false) {
   if (!strokes.length) return [];
   let lat0 = 0, n0 = 0;
   for (const s of strokes) for (const p of s.ll) { lat0 += p[0]; n0++; }
@@ -178,7 +178,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true) {
     pieces.push({ pts: [pos(l.a), pos(l.b)], key: sigKey(use) });
   }
   // tidy only after the last pass (a curved branch must not be merged again)
-  return (tidy ? finish(tidyEnds(chain(absorb(dedupe(pieces))))) : chain(dedupe(pieces))).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
+  return (tidy ? (smooth ? x => chain(polish(x)) : x => x)(finish(tidyEnds(chain(absorb(dedupe(pieces)))))) : chain(dedupe(pieces))).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
     .filter(s => s.ll.length >= 2 && s.ll.some(p => p[0] !== s.ll[0][0] || p[1] !== s.ll[0][1]));
 }
 
@@ -276,6 +276,175 @@ function segDist(p, a, b) {
 function finish(pieces) {
   for (const p of pieces) p.pts = despike(p.pts, Infinity, -0.17);
   return dedupe(pieces);
+}
+
+// ---------- polish: how each line runs through junctions (railway) ----------
+// After merging, a line can still (a) run a short dead-end spur next to its real path (the other direction's
+// track at a flyover), (b) stop and restart a little further on, or turn sharply where two pieces meet, and
+// (c) make a sharp step where it leaves a bundle. Each is fixed per line: spurs are dropped, gaps and sharp
+// turns are replaced by the widest smooth curve that fits both sides, and sharp steps inside a piece are eased.
+const toks = key => JSON.parse(key).flatMap(([g, ls]) => ls.map(l => g + ':' + l));
+const fromToks = ts => { const m = new Map(); for (const t of ts) { const [g, l] = t.split(':').map(Number); if (!m.has(g)) m.set(g, []); m.get(g).push(l); }
+  return m.size ? JSON.stringify([...m].map(([g, ls]) => [g, ls.sort((a, b) => a - b)]).sort((a, b) => a[0] - b[0])) : null; };
+const plen = pts => { let l = 0; for (let k = 1; k < pts.length; k++) l += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); return l; };
+// pts split at arc length s: [start…s], [s…end]
+function splitAt(pts, s) {
+  const Q = alongPoint(pts, s); let acc = 0, k = 1;
+  for (; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc + d >= s) break; acc += d; }
+  return [pts.slice(0, k).concat([Q]), [Q].concat(pts.slice(k))];
+}
+function polish(pieces) {
+  let P = pieces.map(p => ({ pts: p.pts, t: new Set(toks(p.key)) })).filter(p => p.t.size && p.pts.length >= 2);
+  const EPS = 3, end = (p, i) => i ? p.pts[p.pts.length - 1] : p.pts[0];
+  const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < EPS;
+  const at = (tok, q) => P.flatMap(p => p.t.has(tok) ? [0, 1].filter(i => same(end(p, i), q)).map(i => [p, i]) : []);
+  const allToks = () => [...new Set(P.flatMap(p => [...p.t]))];
+  const inward = (p, i) => i ? p.pts.slice().reverse() : p.pts;   // from the end at i into the piece
+
+  // (a) dead-end spurs: from a free end back to a junction where the line also carries on two other ways
+  for (const tok of allToks()) {
+    for (const p0 of P.filter(p => p.t.has(tok))) for (const i0 of [0, 1]) {
+      if (!p0.t.has(tok) || at(tok, end(p0, i0)).length !== 1) continue;
+      const chain = [p0]; let p = p0, i = 1 - i0, L = plen(p0.pts);
+      for (let guard = 0; guard < 20 && L <= 600; guard++) {
+        const o = at(tok, end(p, i)).filter(([q]) => q !== p);
+        if (o.length >= 2) { for (const q of chain) q.t.delete(tok); break; }   // spur: drop the line from it
+        if (o.length !== 1 || chain.includes(o[0][0])) break;
+        p = o[0][0]; i = 1 - o[0][1]; chain.push(p); L += plen(p.pts);
+      }
+    }
+  }
+  P = P.filter(p => p.t.size);
+
+  // (b) gaps and sharp turns between two pieces of a line → one smooth curve
+  const done = new Set();
+  for (let round = 0; round < 400; round++) {
+    let pair = null;
+    for (const tok of allToks()) {
+      const ends = P.filter(p => p.t.has(tok)).flatMap(p => [[p, 0], [p, 1]]);
+      for (const [A, ia] of ends) {
+        const here = at(tok, end(A, ia));
+        let B, ib;
+        if (here.length === 2) {                                         // two pieces meet: is it a sharp turn?
+          [B, ib] = here.find(([q, j]) => q !== A || j !== ia) || []; if (!B || B === A) continue;
+          const a = inward(A, ia), b = inward(B, ib), qa = alongPoint(a, 30), qb = alongPoint(b, 30);
+          const u = qa && unit([a[0][0] - qa[0], a[0][1] - qa[1]]), v = qb && unit([qb[0] - b[0][0], qb[1] - b[0][1]]);
+          if (!u || !v) continue;
+          if (u[0] * v[0] + u[1] * v[1] > Math.cos(35 * Math.PI / 180)) {
+            // not a sharp turn — but is there a sideways step close by (a line leaving a bundle for a parallel track)?
+            const around = [...a.slice().reverse(), ...b.slice(1)], la = plen(a), r = resample(around, 8), j0 = Math.round(la / 8);
+            let worst = 0;
+            for (let k = Math.max(2, j0 - 15); k < Math.min(r.length - 2, j0 + 15); k++) {
+              const p1 = unit([r[k][0] - r[k - 2][0], r[k][1] - r[k - 2][1]]), p2 = unit([r[k + 2][0] - r[k][0], r[k + 2][1] - r[k][1]]);
+              if (p1 && p2) worst = Math.max(worst, Math.acos(Math.max(-1, Math.min(1, p1[0] * p2[0] + p1[1] * p2[1]))));
+            }
+            if (worst < 10 * Math.PI / 180) continue;
+          }
+        } else if (here.length === 1) {                                  // the line stops: does it restart nearby?
+          let best = null;
+          for (const [q, j] of ends) { if (q === A) continue; const e = end(q, j), d = Math.hypot(e[0] - end(A, ia)[0], e[1] - end(A, ia)[1]);
+            if (d >= EPS && d <= 150 && at(tok, e).length === 1 && (!best || d < best[2])) best = [q, j, d]; }
+          if (!best) continue; [B, ib] = best;
+        } else continue;
+        const id = [tok, ...[end(A, ia), end(B, ib)].map(e => e.map(Math.round).join('/')).sort()].join();
+        if (done.has(id)) continue; done.add(id);
+        pair = { tok, A, ia, B, ib }; break;
+      }
+      if (pair) break;
+    }
+    if (!pair) break;
+    fillet(pair);
+  }
+  // the line's path from the end (p, i) inward, carrying on through the next pieces of the line, up to 300 m
+  function path(tok, p, i) {
+    const parts = [], seen = new Set([p]); let L = 0;
+    for (;;) {
+      const pts = inward(p, i); parts.push({ p, i, pts, from: L }); L += plen(pts);
+      if (L >= 400) break;
+      const o = at(tok, end(p, 1 - i)).filter(([q]) => q !== p);
+      if (o.length !== 1 || seen.has(o[0][0])) break;
+      [p, i] = o[0]; seen.add(p);
+    }
+    const pts = parts.flatMap((x, k) => k ? x.pts.slice(1) : x.pts);
+    return { parts, pts, len: L };
+  }
+  function fillet({ tok, A, ia, B, ib }) {
+    // the lines that make this move together: on both pieces, and doing the same at these ends
+    const gap = !same(end(A, ia), end(B, ib));
+    const T = [...A.t].filter(t => B.t.has(t) && (gap ? at(t, end(A, ia)).length === 1 && at(t, end(B, ib)).length === 1 : at(t, end(A, ia)).length === 2));
+    if (!T.includes(tok)) T.push(tok);
+    const pa = path(tok, A, ia), pb = path(tok, B, ib), a = pa.pts, b = pb.pts;
+    // the curve must reach past any bend near the junction (the step it replaces)
+    const reach = pts => { const r = resample(pts, 8); let last = 0;
+      for (let k = 2; k < Math.min(r.length - 2, 38); k++) { const p1 = unit([r[k][0] - r[k - 2][0], r[k][1] - r[k - 2][1]]), p2 = unit([r[k + 2][0] - r[k][0], r[k + 2][1] - r[k][1]]);
+        if (p1 && p2 && p1[0] * p2[0] + p1[1] * p2[1] < Math.cos(8 * Math.PI / 180)) last = k * 8 + 16; }
+      return last; };
+    const ma = reach(a), mb = reach(b);
+    let best = null;
+    for (let sa = 0; sa <= Math.min(300, pa.len * 0.8); sa += 10) for (let sb = 0; sb <= Math.min(300, pb.len * 0.8); sb += 10) {
+      if (sa < Math.min(ma, pa.len * 0.8 - 10) || sb < Math.min(mb, pb.len * 0.8 - 10)) continue;
+      const PA = alongPoint(a, sa), PB = alongPoint(b, sb), qa = alongPoint(a, sa + 15), qb = alongPoint(b, sb + 15);
+      if (!PA || !PB || !qa || !qb) continue;
+      const tA = unit([PA[0] - qa[0], PA[1] - qa[1]]), tB = unit([qb[0] - PB[0], qb[1] - PB[1]]), c = unit([PB[0] - PA[0], PB[1] - PA[1]]);
+      if (!tA || !tB || !c || c[0] * tA[0] + c[1] * tA[1] < 0.2 || c[0] * tB[0] + c[1] * tB[1] < 0.2) continue;
+      const chord = Math.hypot(PB[0] - PA[0], PB[1] - PA[1]), th = Math.acos(Math.max(-1, Math.min(1, tA[0] * tB[0] + tA[1] * tB[1])));
+      let score;
+      if (th < 15 * Math.PI / 180) {
+        // both sides run (nearly) the same way: a long, gentle S across the sideways step
+        const side = Math.abs((PB[0] - PA[0]) * tA[1] - (PB[1] - PA[1]) * tA[0]);
+        if (chord < 20 || side / chord > 0.2) continue;
+        score = 1000 - (sa + sb);
+      } else {
+        // a turn: the arc whose chord halves it, as wide as possible
+        const h = unit([tA[0] + tB[0], tA[1] + tB[1]]); if (!h) continue;
+        if (1 - (c[0] * h[0] + c[1] * h[1]) > 0.02) continue;
+        score = Math.min(chord / (2 * Math.sin(th / 2)), 250) - (sa + sb) / 100;
+      }
+      if (!best || score > best.score) best = { sa, sb, PA, PB, tA, tB, chord, score };
+    }
+    if (!best) return;
+    const { sa, sb, PA, PB, tA, tB, chord } = best;
+    // the stretch within s of the end loses the lines T (across as many pieces as it covers)
+    const cut = (pp, s) => {
+      for (const { p, i, pts, from } of pp.parts) {
+        if (s <= from) break;
+        const L = plen(pts), rest = new Set([...p.t].filter(t => !T.includes(t)));
+        if (s >= from + L - 0.5) { p.t = rest; continue; }                  // wholly inside: just drop the lines
+        const [near, far] = splitAt(pts, s - from);
+        p.pts = i ? far.slice().reverse() : far;
+        if (rest.size) P.push({ pts: near, t: rest });
+      }
+    };
+    cut(pa, sa); cut(pb, sb);
+    P = P.filter(p => p.t.size);
+    const C1 = [PA[0] + tA[0] * chord * 0.4, PA[1] + tA[1] * chord * 0.4], C2 = [PB[0] - tB[0] * chord * 0.4, PB[1] - tB[1] * chord * 0.4];
+    const curve = [];
+    for (let i = 0; i <= 16; i++) { const t = i / 16, u = 1 - t;
+      curve.push([u ** 3 * PA[0] + 3 * u * u * t * C1[0] + 3 * u * t * t * C2[0] + t ** 3 * PB[0], u ** 3 * PA[1] + 3 * u * u * t * C1[1] + 3 * u * t * t * C2[1] + t ** 3 * PB[1]]); }
+    P.push({ pts: curve, t: new Set(T) });
+  }
+
+  // (c) ease sharp steps inside a piece (where it leaves a bundle sideways): smooth only around them,
+  // never moving a point more than 40 m, and keep the ends where they are
+  for (const p of P) {
+    if (plen(p.pts) < 60) continue;
+    const r = resample(p.pts, 8), n = r.length;
+    const turn = i => { const a = r[Math.max(0, i - 3)], b = r[i], c = r[Math.min(n - 1, i + 3)];
+      const u = unit([b[0] - a[0], b[1] - a[1]]), v = unit([c[0] - b[0], c[1] - b[1]]); return u && v ? Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) : 0; };
+    const sharp = r.map((_, i) => turn(i) > 15 * Math.PI / 180);
+    if (!sharp.some(Boolean)) continue;
+    const w = r.map((_, i) => { let d = Infinity; for (let k = Math.max(0, i - 25); k < Math.min(n, i + 26); k++) if (sharp[k]) d = Math.min(d, Math.abs(k - i)); return d <= 12 ? 1 : d <= 25 ? (25 - d) / 13 : 0; });
+    let cur = r.map(q => q.slice());
+    for (let it = 0; it < 80; it++) {
+      cur = cur.map((q, i) => { if (i === 0 || i === n - 1 || !w[i]) return q;
+        const m = [(cur[i - 1][0] + cur[i + 1][0]) / 2, (cur[i - 1][1] + cur[i + 1][1]) / 2];
+        let x = q[0] + (m[0] - q[0]) * 0.5 * w[i], y = q[1] + (m[1] - q[1]) * 0.5 * w[i];
+        const dx = x - r[i][0], dy = y - r[i][1], d = Math.hypot(dx, dy); if (d > 40) { x = r[i][0] + dx * 40 / d; y = r[i][1] + dy * 40 / d; }
+        return [x, y]; });
+    }
+    p.pts = cur;
+  }
+  return P.filter(p => p.pts.length >= 2 && p.t.size).map(p => ({ pts: p.pts, key: fromToks(p.t) }));
 }
 
 // join pieces with the same lines end-to-end into longer strokes (smoother offsets, smaller files)
