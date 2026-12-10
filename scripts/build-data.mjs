@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, COLLAPSE } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, COLLAPSE, STATION_ALIASES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -163,13 +163,14 @@ function encode(coords) {
   return out;
 }
 
-const stationKey = n => norm(n).toLowerCase()
+const baseKey = n => norm(n).toLowerCase()
   .replace(/^wien[ -]/, '')
   .replace(/\bhbf\b\.?/g, 'hauptbahnhof')
   .replace(/\bbf\b\.?|\bbahnhof\b|\bbahnhst\b/g, '')
   .replace(/[,()]/g, ' ')
   .replace(/\s+(u|s|s\+u|u\+s|s-bahn|u-bahn)$/g, '')
   .replace(/\s+/g, ' ').trim();
+const stationKey = n => { const k = baseKey(n); return STATION_ALIASES[k] || k; };
 
 const distM = (a, b) => {
   const k = Math.PI / 180, x = (b[1] - a[1]) * k * Math.cos((a[0] + b[0]) / 2 * k), y = (b[0] - a[0]) * k;

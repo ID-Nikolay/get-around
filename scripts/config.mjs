@@ -66,3 +66,14 @@ export const COLLAPSE = {
   airport:   { tol: 120, centre: 20, shared: 'railway' },
   rail:      { tol: 120, centre: 20, shared: 'railway' },
 };
+
+// Stops with different names that are one interchange (walkable, signposted as one station): their name keys
+// (lower case, without "Wien ") are mapped to one key, so they are drawn as one station with connectors.
+export const STATION_ALIASES = {
+  'landstraße': 'mitte',                // U3/U4 Landstraße
+  'landstraße wien mitte': 'mitte',
+  'landstraße-wien mitte': 'mitte',
+  'wien mitte-landstraße': 'mitte',
+  'mitte-landstraße': 'mitte',
+  'mitte cat': 'mitte',                 // City Airport Train terminal
+};
