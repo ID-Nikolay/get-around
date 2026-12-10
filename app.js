@@ -64,6 +64,7 @@ async function loadPack(id) {
   const raw = await getJSON('data/' + meta.file, n => setStatus(`Loading ${meta.label}… ${mb(n)}${meta.bytes ? ' of ' + mb(meta.bytes) : ''}`));
   const pack = { id, groups: raw.groups, segments: raw.segments.map(s => ({ ll: decode(s.p), s: s.s })), stations: raw.stations };
   packs.set(id, pack);
+  prepareSegments(pack);
   pack.segments.forEach(seg => { seg.pack = pack; seg.lines = new Set(seg.s.flatMap(([, ls]) => ls)); });
   indexSegments(pack);
   mergeStations(pack);
@@ -83,6 +84,84 @@ function mergeStations(pack) {
   }
 }
 
+
+// ---------- side-by-side order ----------
+// Strokes drawn side by side are offset relative to the direction a segment is stored in, so
+// (1) connected segments are turned to run the same way (otherwise colours swap sides at the joint), and
+// (2) the colours are ordered by where each line goes next: a line that turns off to the left is drawn
+//     on the left, so lines never cross each other where they part.
+function prepareSegments(pack) {
+  const segs = pack.segments, at = new Map();
+  // segment ends closer than 20 m are one junction (merged tracks do not always end on the exact same point)
+  const kx = Math.cos(48.2 * Math.PI / 180), G = 0.0003;
+  const ends = [], grid = new Map(), parent = [];
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  segs.forEach(seg => { for (const p of [seg.ll[0], seg.ll[seg.ll.length - 1]]) {
+    const i = ends.length; ends.push(p); parent.push(i);
+    const gi = Math.floor(p[0] / G), gj = Math.floor(p[1] / G);
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const j of grid.get((gi + di) + ',' + (gj + dj)) || [])
+      if (Math.hypot((ends[j][1] - p[1]) * kx, ends[j][0] - p[0]) * 111000 < 20) parent[find(i)] = find(j);
+    const key = gi + ',' + gj; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(i);
+  } });
+  const endKey = new Map(); segs.forEach((seg, n) => endKey.set(seg, [find(2 * n), find(2 * n + 1)]));
+  const head = seg => endKey.get(seg)[seg.rev ? 1 : 0], tail = seg => endKey.get(seg)[seg.rev ? 0 : 1];
+  const add = (k, seg) => { let l = at.get(k); if (!l) at.set(k, l = []); if (!l.includes(seg)) l.push(seg); };
+  segs.forEach(seg => { seg.gs = new Set(seg.s.map(([g]) => g)); add(head(seg), seg); add(tail(seg), seg); });
+  const shared = (a, b) => { let n = 0; a.gs.forEach(g => { if (b.gs.has(g)) n++; }); return n; };
+  // (1) orientation: walk outwards from the longest segments, continuing each one head-to-tail
+  const seen = new Set();
+  for (const s0 of [...segs].sort((a, b) => b.ll.length - a.ll.length)) {
+    if (seen.has(s0)) continue;
+    seen.add(s0); const queue = [s0];
+    while (queue.length) {
+      const S = queue.shift();
+      for (const [k, wantHead] of [[tail(S), true], [head(S), false]]) {
+        const nb = (at.get(k) || []).filter(T => !seen.has(T) && shared(T, S) > 0).sort((a, b) => shared(b, S) - shared(a, S));
+        for (const T of nb) {
+          if (head(T) === tail(T)) { seen.add(T); continue; }
+          if ((wantHead && head(T) !== k) || (!wantHead && tail(T) !== k)) { T.ll.reverse(); T.rev = !T.rev; }
+          seen.add(T); queue.push(T);
+        }
+      }
+    }
+  }
+  // (2) order
+  const dir = (ll, fromEnd) => { // unit direction of travel, measured over ~30 m, leaving the start / arriving at the end
+    const n = ll.length, p0 = fromEnd ? ll[n - 1] : ll[0];
+    let q = p0;
+    for (let i = 1; i < n; i++) { q = fromEnd ? ll[n - 1 - i] : ll[i]; if (Math.hypot((q[1] - p0[1]) * kx, q[0] - p0[0]) * 111000 > 30) break; }
+    let x = (q[1] - p0[1]) * kx, y = q[0] - p0[0]; if (fromEnd) { x = -x; y = -y; }
+    const l = Math.hypot(x, y) || 1; return [x / l, y / l];
+  };
+  const leaving = (T, k) => head(T) === k ? { d: dir(T.ll, false), next: tail(T), arrive: dir(T.ll, true) } : { d: dir(T.ll, true).map(v => -v), next: head(T), arrive: dir(T.ll, false).map(v => -v) };
+  const turn = (u, v) => Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]); // > 0 = left
+  // follow g and h from one end of S until they part; > 0 when g turns off further left than h
+  function part(S, forward, g, h) {
+    let cur = S, k = forward ? tail(S) : head(S), d = forward ? dir(S.ll, true) : dir(S.ll, false).map(v => -v);
+    for (let step = 0; step < 40; step++) {
+      const cands = (at.get(k) || []).filter(T => T !== cur);
+      const pick = (a, b) => cands.find(T => T.gs.has(a) && T.gs.has(b)) || cands.find(T => T.gs.has(a));
+      const Tg = pick(g, h), Th = pick(h, g);
+      if (!Tg && !Th) return 0;
+      if (Tg && Tg === Th) { const lv = leaving(Tg, k); cur = Tg; k = lv.next; d = lv.arrive; continue; }
+      return (Tg ? turn(d, leaving(Tg, k).d) : 0) - (Th ? turn(d, leaving(Th, k).d) : 0);
+    }
+    return 0;
+  }
+  const byDefault = (a, b) => CAT_ORDER.indexOf(pack.groups[a[0]].c) - CAT_ORDER.indexOf(pack.groups[b[0]].c) || pack.groups[a[0]].col.localeCompare(pack.groups[b[0]].col);
+  for (const S of segs) {
+    if (S.s.length < 2) { S.ord = S.s; continue; }
+    const memo = new Map();
+    // negative = a drawn left of b (Leaflet offsets: smaller index = left of the direction of travel)
+    const cmp = (a, b) => {
+      const key = a[0] + '|' + b[0];
+      if (!memo.has(key)) { const v = -part(S, true, a[0], b[0]) + part(S, false, a[0], b[0]); memo.set(key, Math.abs(v) > 0.05 ? v : 0); }
+      return memo.get(key) || byDefault(a, b);
+    };
+    S.ord = S.s.slice().sort(cmp);
+  }
+}
+
 // ---------- drawing ----------
 let lineLayers = []; // {pl, cat, offIdx, n, lines}
 const lineGroup = L.layerGroup().addTo(map);
@@ -99,10 +178,9 @@ function drawLines() {
   const z = map.getZoom();
   for (const pack of packs.values()) {
     for (const seg of pack.segments) {
-      const vis = seg.s.filter(([g]) => catVisible(pack.groups[g].c));
+      // side-by-side order was worked out on load (prepareSegments)
+      const vis = seg.ord.filter(([g]) => catVisible(pack.groups[g].c));
       if (!vis.length) continue;
-      // order side-by-side strokes by category then colour so neighbours line up
-      vis.sort((a, b) => CAT_ORDER.indexOf(pack.groups[a[0]].c) - CAT_ORDER.indexOf(pack.groups[b[0]].c) || pack.groups[a[0]].col.localeCompare(pack.groups[b[0]].col));
       vis.forEach(([g, ls], i) => {
         const grp = pack.groups[g];
         const w = baseWidth(z) * CAT_WIDTH[grp.c];
