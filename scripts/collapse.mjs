@@ -28,7 +28,7 @@ export function collapseTracks(groups, segments, cfg) {
       const c = cfg[groups[e[0]].c];
       if (!c) { rest.push(e); continue; }
       const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, strokes: [] });
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -36,11 +36,15 @@ export function collapseTracks(groups, segments, cfg) {
     for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
   }
   // two passes: the second one cleans up tracks that only became parallel after the first merge
-  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol).map(x => ({ ll: x.ll, s: x.s })), f.tol));
+  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, true));
   return out;
 }
 
-function collapseFamily(strokes, tol) {
+// tol: tracks this close and parallel are one line. centre: only tracks within this distance pull the
+// drawn line towards them (full weight up to centre, fading out by 2 × centre) — a branch that is
+// already leaving still belongs to the line but no longer drags it sideways, so the split point stays
+// on the main line instead of drifting towards the branch.
+function collapseFamily(strokes, tol, centre = tol, tidy = true) {
   if (!strokes.length) return [];
   let lat0 = 0, n0 = 0;
   for (const s of strokes) for (const p of s.ll) { lat0 += p[0]; n0++; }
@@ -53,7 +57,9 @@ function collapseFamily(strokes, tol) {
   const S = strokes.map((s, id) => {
     const pts = resample(s.ll.map(toXY), STEP);
     return { id, pts, tan: tangents(pts), sig: s.s, len: pts.length };
-  }).sort((a, b) => b.len - a.len);
+  }).map(st => ({ ...st, busy: st.sig.reduce((t, [, ls]) => t + ls.length, 0) }))
+    // busiest tracks first (most lines), then longest: the main line is laid down first and branches attach to it
+    .sort((a, b) => b.busy - a.busy || b.len - a.len);
 
   const cell = tol;
   const grid = new Map();
@@ -130,10 +136,12 @@ function collapseFamily(strokes, tol) {
     for (const obs of sids.values()) {
       for (let q = 0; q < obs.length; q++) {
         const [k, dx, dy] = obs[q];
-        ox[k] += dx; oy[k] += dy; on[k]++;
+        const wt = (x, y) => { const d = Math.hypot(x, y); return d <= centre ? 1 : d >= 2 * centre ? 0 : (2 * centre - d) / centre; };
+        const add = (j, x, y) => { const w = wt(x, y); ox[j] += w * x; oy[j] += w * y; on[j] += w; };
+        add(k, dx, dy);
         const nx = obs[q + 1];
         if (nx && nx[0] - k > 1 && nx[0] - k <= 3 * MAX_GAP + 8) {
-          for (let j = k + 1; j < nx[0]; j++) { const t = (j - k) / (nx[0] - k); ox[j] += dx + (nx[1] - dx) * t; oy[j] += dy + (nx[2] - dy) * t; on[j]++; }
+          for (let j = k + 1; j < nx[0]; j++) { const t = (j - k) / (nx[0] - k); add(j, dx + (nx[1] - dx) * t, dy + (nx[2] - dy) * t); }
         }
       }
     }
@@ -169,7 +177,8 @@ function collapseFamily(strokes, tol) {
     const use = new Map(); for (const [g, ls] of l.sig) use.set(g, new Set(ls));
     pieces.push({ pts: [pos(l.a), pos(l.b)], key: sigKey(use) });
   }
-  return tidyEnds(chain(pieces)).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
+  // tidy only after the last pass (a curved branch must not be merged again)
+  return (tidy ? tidyEnds(chain(pieces)) : chain(pieces)).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
     .filter(s => s.ll.length >= 2);
 }
 
@@ -229,9 +238,44 @@ function tidyEnds(pieces) {
     let cand = all.filter(([o]) => weight(o.p) > weight(e.p));
     if (!cand.length && !all.some(([, d]) => d <= 1)) cand = all.filter(([o]) => weight(o.p) === weight(e.p));
     cand.sort((a, b) => weight(b[0].p) - weight(a[0].p) || a[1] - b[1]);  // strongest piece first, then closest
-    if (cand.length) set(e, at(cand[0][0]).slice());
+    if (cand.length) { set(e, at(cand[0][0]).slice()); e.parent = cand[0][0]; }
+  }
+  // branches leave the line they split from along a curve that starts in that line's direction
+  for (const e of ends) {
+    if (!e.parent) continue;
+    const pts = e.i === 0 ? e.p.pts : e.p.pts.slice().reverse();
+    const J = pts[0], mp = e.parent.i === 0 ? e.parent.p.pts : e.parent.p.pts.slice().reverse(); // mp[0] = J
+    const back = alongPoint(mp, 40); if (!back) continue;
+    let dir = [J[0] - back[0], J[1] - back[1]]; const ld = Math.hypot(...dir); if (!ld) continue; dir = [dir[0] / ld, dir[1] / ld];
+    // end of the curve: ~150 m along the branch (at most half its length)
+    let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    const L = Math.min(150, len / 2); if (L < 10) continue;
+    let acc = 0, k = 1;
+    for (; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc + d >= L) break; acc += d; }
+    if (k >= pts.length) continue;
+    const E = pts[k], ex = E[0] - J[0], ey = E[1] - J[1], el = Math.hypot(ex, ey);
+    if ((ex * dir[0] + ey * dir[1]) / el < 0.2) continue;  // branch leaves at a wide angle: no curve
+    // cubic curve: leaves J along the line it splits from, arrives at E along the branch's own track
+    const F = alongPoint(pts.slice(k), 30) || pts[pts.length - 1];
+    let te = [F[0] - E[0], F[1] - E[1]]; const lt = Math.hypot(...te) || 1; te = [te[0] / lt, te[1] / lt];
+    const C1 = [J[0] + dir[0] * el * 0.4, J[1] + dir[1] * el * 0.4], C2 = [E[0] - te[0] * el * 0.4, E[1] - te[1] * el * 0.4];
+    const curve = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12, u = 1 - t;
+      curve.push([u ** 3 * J[0] + 3 * u * u * t * C1[0] + 3 * u * t * t * C2[0] + t ** 3 * E[0], u ** 3 * J[1] + 3 * u * u * t * C1[1] + 3 * u * t * t * C2[1] + t ** 3 * E[1]]); }
+    const out = curve.concat(pts.slice(k + 1));
+    e.p.pts = e.i === 0 ? out : out.reverse();
   }
   return pieces.filter(p => p.pts.length >= 2);
+}
+// point ~dist metres along pts from pts[0] (null if the line is shorter)
+function alongPoint(pts, dist) {
+  let acc = 0;
+  for (let k = 1; k < pts.length; k++) {
+    const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    if (acc + d >= dist) { const t = (dist - acc) / d; return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t]; }
+    acc += d;
+  }
+  return pts.length > 1 ? pts[pts.length - 1] : null;
 }
 // remove spikes: points where the line turns back on itself (> 110°) with a short arm (< 60 m)
 function despike(pts) {
