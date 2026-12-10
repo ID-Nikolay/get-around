@@ -77,3 +77,8 @@ export const STATION_ALIASES = {
   'mitte-landstraße': 'mitte',
   'mitte cat': 'mitte',                 // City Airport Train terminal
 };
+
+// Display names for stations whose stops carry different names (key → name shown on the map).
+export const STATION_NAMES = {
+  'mitte': 'Landstraße/Wien Mitte',
+};

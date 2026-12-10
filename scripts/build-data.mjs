@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, COLLAPSE, STATION_ALIASES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, COLLAPSE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -354,7 +354,7 @@ function buildPack(json, keepRel) {
     c.names.set(st.name, (c.names.get(st.name) || 0) + r * 10 + 1);
   }
   const stations = clusters.map(c => ({
-    n: [...c.names.entries()].sort((a, b) => b[1] - a[1])[0][0],
+    n: STATION_NAMES[c.k] || [...c.names.entries()].sort((a, b) => b[1] - a[1])[0][0],
     k: c.k,
     a: +c.lat.toFixed(5), o: +c.lon.toFixed(5),
     l: [...c.lines].sort((a, b) => a - b),
