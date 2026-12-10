@@ -86,6 +86,13 @@ async function overpass(name, q) {
     console.log(`[${name}] waiting before retry ${attempt + 2} …`);
     await sleep(60000 * (attempt + 1));
   }
+  // all servers failed: rebuild from the last successful download (kept by the workflow's cache),
+  // so changes to the build rules still reach the map while Overpass is overloaded
+  const cached = path.join(RAW, `${name}.json`);
+  if (fs.existsSync(cached)) {
+    console.warn(`::warning::[${name}] Overpass unavailable (${lastErr.message.slice(0, 80)}); using the last downloaded data from ${fs.statSync(cached).mtime.toISOString()}.`);
+    return JSON.parse(fs.readFileSync(cached, 'utf8'));
+  }
   throw lastErr;
 }
 

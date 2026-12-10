@@ -24,8 +24,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Restore last downloaded OpenStreetMap data
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: overpass-${{ github.run_id }}
+          restore-keys: overpass-
       - name: Download OpenStreetMap routes and build map data
         run: node scripts/build-data.mjs
+      - name: Keep downloaded OpenStreetMap data for the next run
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: overpass-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
