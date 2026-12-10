@@ -11,10 +11,13 @@
 //  • Lines of the same colour on the same track are drawn as one stroke;
 //    different colours on the same track are drawn side by side.
 //  • Normal service: replacement services for the Stammstrecke closure are ignored.
+//  • Metro and commuter lines never split: their separate tracks are merged into one centre line
+//    (collapse.mjs). Trams and buses keep each direction as mapped.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, COLLAPSE } from './config.mjs';
+import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.join(ROOT, 'data');
@@ -256,7 +259,7 @@ function buildPack(json, keepRel) {
       const chain = coordsOf(w);
       extend(chain, w.nodes[w.nodes.length - 1], false);
       extend(chain, w.nodes[0], true);
-      segments.push({ p: encode(chain), s: sig });
+      segments.push({ ll: chain, s: sig });
     }
   }
 
@@ -280,7 +283,8 @@ function buildPack(json, keepRel) {
     l: [...c.lines].sort((a, b) => a - b),
   }));
 
-  return { groups, segments, stations, used, skipped };
+  const merged = collapseTracks(groups, segments, COLLAPSE).map(seg => ({ p: encode(seg.ll), s: seg.s }));
+  return { groups, segments: merged, stations, used, skipped };
 }
 
 // ---------- normal service on the Stammstrecke ----------

@@ -64,7 +64,10 @@ async function loadPack(id) {
   const raw = await getJSON('data/' + meta.file, n => setStatus(`Loading ${meta.label}… ${mb(n)}${meta.bytes ? ' of ' + mb(meta.bytes) : ''}`));
   const pack = { id, groups: raw.groups, segments: raw.segments.map(s => ({ ll: decode(s.p), s: s.s })), stations: raw.stations };
   packs.set(id, pack);
+  pack.segments.forEach(seg => { seg.pack = pack; seg.lines = new Set(seg.s.flatMap(([, ls]) => ls)); });
+  indexSegments(pack);
   mergeStations(pack);
+  projEpoch++;
   return pack;
 }
 
@@ -145,6 +148,92 @@ function unitsAt(s) {
 }
 function topCat(s) { let best = null; for (const li of s.l) { const l = lines[li]; if (l && enabled[l.c] && (!best || CAT_ORDER.indexOf(l.c) > CAT_ORDER.indexOf(lines[best].c))) best = li; } return best; }
 
+
+// ---------- where each line actually runs past a station ----------
+// Stations are drawn on the lines, not at the average stop position: every served line is projected
+// onto its drawn stroke, lines that cross at the station meet at the crossing, points that touch
+// merge into one circle big enough to cover every stroke, and separate points get a connector.
+const CELL_LAT = 0.004, CELL_LON = 0.006;
+const edgeGrid = new Map(); // "i,j" → [[seg, k]]  (edge k = seg.ll[k] → seg.ll[k+1])
+let projEpoch = 0;
+function indexSegments(pack) {
+  for (const seg of pack.segments) {
+    for (let k = 0; k < seg.ll.length - 1; k++) {
+      const [a1, o1] = seg.ll[k], [a2, o2] = seg.ll[k + 1];
+      const i0 = Math.floor(Math.min(a1, a2) / CELL_LAT), i1 = Math.floor(Math.max(a1, a2) / CELL_LAT);
+      const j0 = Math.floor(Math.min(o1, o2) / CELL_LON), j1 = Math.floor(Math.max(o1, o2) / CELL_LON);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const key = i + ',' + j; let c = edgeGrid.get(key); if (!c) edgeGrid.set(key, c = []); c.push([seg, k]);
+      }
+    }
+  }
+}
+// local metres around a station
+const metric = s => { const kx = 111320 * Math.cos(s.a * Math.PI / 180), ky = 110540; return { xy: ([a, o]) => [(o - s.o) * kx, (a - s.a) * ky], ll: ([x, y]) => [s.a + y / ky, s.o + x / kx] }; };
+function nearestOnLine(s, li) {
+  const M = metric(s); let best = null, bd = 400;
+  const ci = Math.floor(s.a / CELL_LAT), cj = Math.floor(s.o / CELL_LON);
+  const seen = new Set();
+  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const e of edgeGrid.get((ci + di) + ',' + (cj + dj)) || []) {
+    const [seg, k] = e; if (!seg.lines.has(li)) continue;
+    if (seen.has(e)) continue; seen.add(e);
+    const p = M.xy(seg.ll[k]), q = M.xy(seg.ll[k + 1]);
+    const dx = q[0] - p[0], dy = q[1] - p[1], l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(p[0] * dx + p[1] * dy) / l2)) : 0;
+    const x = p[0] + t * dx, y = p[1] + t * dy, d = Math.hypot(x, y);
+    if (d < bd) { bd = d; best = { ll: M.ll([x, y]), seg, k }; }
+  }
+  return best;
+}
+// where two strokes cross near the station (null if they do not)
+function crossing(s, A, B) {
+  const M = metric(s); let best = null, bd = 140;
+  const span = (seg, k) => { const r = []; for (let i = Math.max(0, k - 25); i < Math.min(seg.ll.length - 1, k + 25); i++) r.push([M.xy(seg.ll[i]), M.xy(seg.ll[i + 1])]); return r; };
+  const ea = span(A.seg, A.k), eb = span(B.seg, B.k);
+  for (const [p, p2] of ea) for (const [q, q2] of eb) {
+    const r = [p2[0] - p[0], p2[1] - p[1]], u = [q2[0] - q[0], q2[1] - q[1]];
+    const den = r[0] * u[1] - r[1] * u[0];
+    const lr = Math.hypot(...r), lu = Math.hypot(...u);
+    if (!lr || !lu || Math.abs(den) / (lr * lu) < 0.34) continue; // nearly parallel: not a crossing (< 20°)
+    const t = ((q[0] - p[0]) * u[1] - (q[1] - p[1]) * u[0]) / den, v = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den;
+    if (t < 0 || t > 1 || v < 0 || v > 1) continue;
+    const x = p[0] + t * r[0], y = p[1] + t * r[1], d = Math.hypot(x, y);
+    if (d < bd) { bd = d; best = M.ll([x, y]); }
+  }
+  return best;
+}
+function stationGeometry(s) {
+  if (s._pe !== projEpoch) { s._pe = projEpoch; s._proj = new Map(); s._cross = new Map(); }
+  const pts = [];
+  for (const li of s.l) {
+    const l = lines[li]; if (!l || !catVisible(l.c)) continue;
+    if (!s._proj.has(li)) s._proj.set(li, nearestOnLine(s, li));
+    const p = s._proj.get(li); if (p) pts.push({ li, ...p });
+  }
+  // lines that cross here meet at the crossing; crossings of the most important lines are placed first,
+  // a later crossing only joins a line to a point that is already placed if it is right there
+  const rank = p => CAT_ORDER.indexOf(lines[p.li].c);
+  const pairs = [];
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (pts[i].seg !== pts[j].seg) pairs.push([pts[i], pts[j]]);
+  pairs.sort((x, y) => rank(y[0]) + rank(y[1]) - rank(x[0]) - rank(x[1]));
+  const M = metric(s), dm = (p, q) => { const a = M.xy(p), b = M.xy(q); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  for (const [A, B] of pairs) {
+    if (A.fixed && B.fixed) continue;
+    const key = A.li < B.li ? A.li + '|' + B.li : B.li + '|' + A.li;
+    if (!s._cross.has(key)) s._cross.set(key, crossing(s, A, B));
+    const x = s._cross.get(key); if (!x) continue;
+    if (!A.fixed && !B.fixed) { A.ll = B.ll = x; A.fixed = B.fixed = true; }
+    else { const [F, U] = A.fixed ? [A, B] : [B, A]; if (dm(F.ll, x) < 25) { U.ll = F.ll; U.fixed = true; } }
+  }
+  return pts;
+}
+// half the width of everything drawn on a stroke (side-by-side colours included), in pixels
+function bundleHalf(seg, z) {
+  let n = 0, w = 0;
+  for (const [g] of seg.s) { const grp = seg.pack.groups[g]; if (!catVisible(grp.c)) continue; n++; w = Math.max(w, baseWidth(z) * CAT_WIDTH[grp.c]); }
+  return n * w / 2;
+}
+
 function drawStations() {
   stationGroup.clearLayers(); labelGroup.clearLayers();
   const z = map.getZoom(); const b = map.getBounds().pad(0.2);
@@ -165,9 +254,40 @@ function drawStations() {
   const r0 = z <= 11 ? 3 : z <= 13 ? 4 : 5;
   for (const v of vis) {
     const { s, inter, top } = v;
-    const m = L.circleMarker([s.a, s.o], { renderer: stationRenderer, radius: inter ? r0 + 2 : r0 - (v.rapid ? 0 : 1), color: inter ? '#111' : lines[top].col, weight: inter ? 2.6 : 2, fillColor: '#fff', fillOpacity: 1, opacity: focusLine == null || s.l.includes(focusLine) ? 1 : .25 });
-    m.on('click', e => { L.DomEvent.stop(e); showStation(s); });
-    stationGroup.addLayer(m);
+    const rMin = inter ? r0 + 2 : r0 - (v.rapid ? 0 : 1);
+    const ringW = inter ? 2.6 : 2;
+    const ring = inter ? '#111' : lines[top].col;
+    const opacity = focusLine == null || s.l.includes(focusLine) ? 1 : .25;
+    // points (layer pixels) where the station's lines run, with the half-width of their strokes
+    const pts = stationGeometry(s).map(p => ({ P: map.latLngToLayerPoint(p.ll), h: bundleHalf(p.seg, z) }));
+    if (!pts.length) pts.push({ P: map.latLngToLayerPoint([s.a, s.o]), h: 0 });
+    // points whose circles would touch become one circle
+    const parent = pts.map((_, i) => i);
+    const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++)
+      if (pts[i].P.distanceTo(pts[j].P) <= Math.max(pts[i].h, rMin) + Math.max(pts[j].h, rMin) + 2) parent[find(i)] = find(j);
+    const groups = new Map();
+    pts.forEach((p, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(p); });
+    const circles = [...groups.values()].map(g => {
+      const c = L.point(g.reduce((t, p) => t + p.P.x, 0) / g.length, g.reduce((t, p) => t + p.P.y, 0) / g.length);
+      const r = Math.max(rMin, ...g.map(p => c.distanceTo(p.P) + p.h + ringW / 2 + 1));
+      return { c, r, ll: map.layerPointToLatLng(c), n: g.length };
+    });
+    // connectors: shortest links that join all circles of the station
+    const links = [];
+    const inTree = new Set([0]);
+    while (inTree.size < circles.length) {
+      let best = null;
+      for (const i of inTree) circles.forEach((b, j) => { if (inTree.has(j)) return; const d = circles[i].c.distanceTo(b.c); if (!best || d < best[2]) best = [i, j, d]; });
+      inTree.add(best[1]); links.push([circles[best[0]].ll, circles[best[1]].ll]);
+    }
+    const click = e => { L.DomEvent.stop(e); showStation(s); };
+    const cw = Math.max(4, Math.min(...circles.map(c => c.r)) * 1.1);
+    for (const ln of links) stationGroup.addLayer(L.polyline(ln, { renderer: stationRenderer, color: ring, weight: cw + 2 * ringW, opacity, lineCap: 'round' }).on('click', click));
+    for (const c of circles) stationGroup.addLayer(L.circleMarker(c.ll, { renderer: stationRenderer, radius: c.r, color: ring, weight: ringW, fillColor: '#fff', fillOpacity: 1, opacity }).on('click', click));
+    for (const ln of links) stationGroup.addLayer(L.polyline(ln, { renderer: stationRenderer, color: '#fff', weight: cw, opacity, lineCap: 'round' }).on('click', click));
+    const main = circles.reduce((a, b) => b.n > a.n || (b.n === a.n && b.r > a.r) ? b : a);
+    v.anchor = main.ll; v.r = main.r;
   }
   // labels: most important first, skip any that would overlap one already placed
   const placed = [];
@@ -176,15 +296,15 @@ function drawStations() {
   for (const v of cand) {
     if (labels >= 400) break;
     const text = shortName(v.s.n);
-    const p = map.latLngToContainerPoint([v.s.a, v.s.o]);
-    const w = text.length * (v.inter ? 7.4 : 6.8) + 10, h = 18, dx = v.inter ? 9 : 7;
-    const spots = [[dx, -h / 2, 'right'], [-dx - w, -h / 2, 'left'], [-w / 2, -h - 6, 'top'], [-w / 2, 6, 'bottom']];
+    const p = map.latLngToContainerPoint(v.anchor);
+    const w = text.length * (v.inter ? 7.4 : 6.8) + 10, h = 18, dx = v.r + 4;
+    const spots = [[dx, -h / 2, 'right'], [-dx - w, -h / 2, 'left'], [-w / 2, -h - v.r - 2, 'top'], [-w / 2, v.r + 2, 'bottom']];
     const free = spots.find(([x, y]) => { const r = [p.x + x, p.y + y, p.x + x + w, p.y + y + h]; return !placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]); });
     if (!free) continue;
     placed.push([p.x + free[0], p.y + free[1], p.x + free[0] + w, p.y + free[1] + h]);
     labels++;
-    const off = { right: [dx, 0], left: [-dx, 0], top: [0, -6], bottom: [0, 6] }[free[2]];
-    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.inter && v.rapid ? ' major' : ''), interactive: false }).setLatLng([v.s.a, v.s.o]).setContent(esc(text)));
+    const off = { right: [dx, 0], left: [-dx, 0], top: [0, -v.r - 2], bottom: [0, v.r + 2] }[free[2]];
+    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.inter && v.rapid ? ' major' : ''), interactive: false }).setLatLng(v.anchor).setContent(esc(text)));
   }
 }
 // "Wien Hütteldorf" → "Hütteldorf" on the map (full name stays in the info panel)

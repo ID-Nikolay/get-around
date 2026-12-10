@@ -51,3 +51,16 @@ export const PRE_CLOSURE = {
   refs: ['S1', 'S2', 'S3', 'S4', 'S7', 'CAT'],         // these lines are always taken from that date
   stations: /wien mitte|rennweg|quartier belvedere/i,  // …and every other train that stopped on the Stammstrecke
 };
+
+// Metro and commuter lines are drawn as ONE line: OpenStreetMap's separate tracks (one per direction,
+// several in stations) are merged into a centre line. tol = how far apart (metres) parallel tracks may be.
+// shared: categories with the same value merge with each other (they run on the same railway tracks);
+// without it, a line only merges with tracks of its own colour (the U-Bahn lines never share track).
+// Trams and buses are not listed: they keep each direction as mapped.
+export const COLLAPSE = {
+  ubahn:     { tol: 100 },
+  lokalbahn: { tol: 40 },
+  sbahn:     { tol: 80, shared: 'railway' },
+  airport:   { tol: 80, shared: 'railway' },
+  rail:      { tol: 80, shared: 'railway' },
+};

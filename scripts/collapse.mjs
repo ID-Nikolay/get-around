@@ -1,0 +1,250 @@
+// Get Around — collapse parallel tracks into one centre line.
+//
+// OpenStreetMap maps every track separately, so a double-track U-Bahn or S-Bahn line shows up as
+// two strokes (one per direction) that drift apart around stations and tunnels. Metro and commuter
+// lines must look like one line, so for the categories in COLLAPSE (config.mjs) every stroke is
+// matched against the strokes already placed: points that run parallel within the tolerance are
+// merged and moved to the centre of all tracks, everything else is kept as a branch that starts and
+// ends on the merged line. Trams and buses are left exactly as mapped.
+//
+//   collapseTracks(groups, segments, cfg)
+//     groups   [{c: category, col}]
+//     segments [{ll: [[lat, lon], …], s: [[group, [line, …]], …]}]
+//     cfg      { category: { tol: metres, shared?: 'family' } }   — see COLLAPSE in config.mjs
+//   → new segments in the same shape.
+
+const R = 6371000, K = Math.PI / 180;
+const STEP = 8;          // resample tracks every 8 m
+const MIN_RUN = 4;       // a parallel stretch must be ≥ 4 points (~30 m) to count (stops crossings from snapping)
+const MAX_GAP = 4;       // short non-parallel gaps inside a shared stretch are bridged
+const PARALLEL = 0.8;    // |cos| between directions to count as running alongside
+
+export function collapseTracks(groups, segments, cfg) {
+  const out = [];
+  const fams = new Map();
+  for (const seg of segments) {
+    const rest = [], byFam = new Map();
+    for (const e of seg.s) {
+      const c = cfg[groups[e[0]].c];
+      if (!c) { rest.push(e); continue; }
+      const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, strokes: [] });
+      if (!byFam.has(k)) byFam.set(k, []);
+      byFam.get(k).push(e);
+    }
+    if (rest.length) out.push({ ll: seg.ll, s: rest });
+    for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
+  }
+  // two passes: the second one cleans up tracks that only became parallel after the first merge
+  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol).map(x => ({ ll: x.ll, s: x.s })), f.tol));
+  return out;
+}
+
+function collapseFamily(strokes, tol) {
+  if (!strokes.length) return [];
+  let lat0 = 0, n0 = 0;
+  for (const s of strokes) for (const p of s.ll) { lat0 += p[0]; n0++; }
+  lat0 /= n0;
+  const cx = Math.cos(lat0 * K);
+  const toXY = ([a, o]) => [o * K * cx * R, a * K * R];
+  const toLL = ([x, y]) => [y / R / K, x / R / K / cx];
+
+  // resample + tangents
+  const S = strokes.map((s, id) => {
+    const pts = resample(s.ll.map(toXY), STEP);
+    return { id, pts, tan: tangents(pts), sig: s.s, len: pts.length };
+  }).sort((a, b) => b.len - a.len);
+
+  const cell = tol;
+  const grid = new Map();
+  const gk = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
+  const polys = [];   // {nodes: [node], head, tail}
+  const links = [];   // {a, b, use}
+  const addUse = (node, sig) => { for (const [g, ls] of sig) { let s = node.use.get(g); if (!s) node.use.set(g, s = new Set()); ls.forEach(l => s.add(l)); } };
+  const addPos = (node, sid, p) => { let a = node.acc.get(sid); if (!a) node.acc.set(sid, a = [0, 0, 0]); a[0] += p[0]; a[1] += p[1]; a[2]++; };
+
+  for (const st of S) {
+    const { pts, tan } = st;
+    // 1. nearest parallel node of the existing network for every point
+    const m = pts.map((p, i) => {
+      const [ix, iy] = [Math.floor(p[0] / cell), Math.floor(p[1] / cell)];
+      let best = null, bd = tol;
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        for (const nd of grid.get((ix + dx) + ',' + (iy + dy)) || []) {
+          const d = Math.hypot(nd.x - p[0], nd.y - p[1]);
+          if (d < bd && Math.abs(nd.tx * tan[i][0] + nd.ty * tan[i][1]) >= PARALLEL) { bd = d; best = nd; }
+        }
+      }
+      return best;
+    });
+    // 2. drop short matched runs in the middle (crossings, brushing past another track)
+    runs(m, x => x != null).forEach(([a, b]) => { if (b - a < MIN_RUN && a > 0 && b < m.length) for (let i = a; i < b; i++) m[i] = null; });
+    // 3. walk the stroke
+    const newPolys = [];
+    let prev = null, i = 0;
+    while (i < pts.length) {
+      if (m[i]) {
+        const nd = m[i];
+        addPos(nd, st.id, pts[i]); addUse(nd, st.sig);
+        if (prev && prev !== nd) connect(prev, nd, st.sig);
+        prev = nd; i++; continue;
+      }
+      let j = i; while (j < pts.length && !m[j]) j++;
+      const next = j < pts.length ? m[j] : null;
+      if (prev && next && j - i <= MAX_GAP) { i = j; continue; }  // short gap: bridged by connect()
+      // unmatched stretch → new branch of the network
+      const nodes = [];
+      for (let k = i; k < j; k++) {
+        const nd = { x: pts[k][0], y: pts[k][1], tx: tan[k][0], ty: tan[k][1], acc: new Map(), use: new Map(), poly: null, idx: nodes.length };
+        addPos(nd, st.id, pts[k]); addUse(nd, st.sig);
+        nodes.push(nd);
+      }
+      const poly = { nodes, head: prev, tail: next, sig: st.sig };
+      nodes.forEach(nd => { nd.poly = poly; });
+      polys.push(poly); newPolys.push(poly);
+      prev = null; i = j;
+    }
+    // index the new nodes only now, so a stroke never matches itself
+    for (const p of newPolys) for (const nd of p.nodes) { const k = gk(nd.x, nd.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(nd); }
+  }
+
+  function connect(a, b, sig) {
+    if (a.poly === b.poly && Math.abs(a.idx - b.idx) <= 2 * MAX_GAP + 6) {
+      const [lo, hi] = a.idx < b.idx ? [a.idx, b.idx] : [b.idx, a.idx];
+      for (let k = lo; k <= hi; k++) addUse(a.poly.nodes[k], sig);
+    } else links.push({ a, b, sig });
+  }
+
+  // final node positions: centre of every track that ran alongside (each track counts once).
+  // A track's offset from the branch is interpolated over nodes it skipped, so the centre line stays smooth.
+  for (const p of polys) {
+    const nodes = p.nodes;
+    const sids = new Map(); // stroke → [[idx, dx, dy]]
+    nodes.forEach((nd, k) => {
+      for (const [sid, [sx, sy, c]] of nd.acc) {
+        if (!sids.has(sid)) sids.set(sid, []);
+        sids.get(sid).push([k, sx / c - nd.x, sy / c - nd.y]);
+      }
+    });
+    const ox = new Float64Array(nodes.length), oy = new Float64Array(nodes.length), on = new Float64Array(nodes.length);
+    for (const obs of sids.values()) {
+      for (let q = 0; q < obs.length; q++) {
+        const [k, dx, dy] = obs[q];
+        ox[k] += dx; oy[k] += dy; on[k]++;
+        const nx = obs[q + 1];
+        if (nx && nx[0] - k > 1 && nx[0] - k <= 3 * MAX_GAP + 8) {
+          for (let j = k + 1; j < nx[0]; j++) { const t = (j - k) / (nx[0] - k); ox[j] += dx + (nx[1] - dx) * t; oy[j] += dy + (nx[2] - dy) * t; on[j]++; }
+        }
+      }
+    }
+    const raw = nodes.map((nd, k) => on[k] ? [nd.x + ox[k] / on[k], nd.y + oy[k] / on[k]] : [nd.x, nd.y]);
+    // light smoothing so the averaged line does not wobble
+    const W = 3;
+    nodes.forEach((nd, k) => {
+      const a = Math.max(0, k - W), b = Math.min(raw.length - 1, k + W);
+      const w = Math.min(k - a, b - k); // symmetric window, shrinking at the ends
+      let x = 0, y = 0;
+      for (let d = -w; d <= w; d++) { x += raw[k + d][0]; y += raw[k + d][1]; }
+      nd.p = [x / (2 * w + 1), y / (2 * w + 1)];
+    });
+  }
+  const pos = nd => nd.p;
+
+  // pieces: split each branch where the set of lines changes
+  const sigKey = use => JSON.stringify([...use.entries()].map(([g, s]) => [g, [...s].sort((a, b) => a - b)]).sort((a, b) => a[0] - b[0]));
+  const pieces = [];
+  for (const p of polys) {
+    const nodes = p.nodes;
+    let start = 0;
+    for (let k = 1; k <= nodes.length; k++) {
+      if (k < nodes.length && sigKey(nodes[k].use) === sigKey(nodes[start].use)) continue;
+      const pts = nodes.slice(start, Math.min(k + 1, nodes.length)).map(pos);
+      if (start === 0 && p.head) pts.unshift(pos(p.head));
+      if (k === nodes.length && p.tail) pts.push(pos(p.tail));
+      pieces.push({ pts, key: sigKey(nodes[start].use) });
+      start = k;
+    }
+  }
+  for (const l of links) {
+    const use = new Map(); for (const [g, ls] of l.sig) use.set(g, new Set(ls));
+    pieces.push({ pts: [pos(l.a), pos(l.b)], key: sigKey(use) });
+  }
+  return chain(pieces).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
+    .filter(s => s.ll.length >= 2);
+}
+
+// join pieces with the same lines end-to-end into longer strokes (smoother offsets, smaller files)
+function chain(pieces) {
+  const byKey = new Map();
+  for (const p of pieces) { if (p.pts.length < 2) continue; if (!byKey.has(p.key)) byKey.set(p.key, []); byKey.get(p.key).push(p); }
+  const out = [];
+  const pk = p => p[0].toFixed(2) + ',' + p[1].toFixed(2);
+  for (const [key, ps] of byKey) {
+    const ends = new Map();
+    const add = (k, p) => { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(p); };
+    ps.forEach(p => { add(pk(p.pts[0]), p); add(pk(p.pts[p.pts.length - 1]), p); });
+    const done = new Set();
+    const grow = (line, atEnd) => {
+      for (;;) {
+        const end = atEnd ? line[line.length - 1] : line[0];
+        const at = ends.get(pk(end)) || [];
+        if (at.length !== 2) return;
+        const nx = at.find(p => !done.has(p)); if (!nx) return;
+        done.add(nx);
+        let pts = nx.pts; if (pk(pts[0]) !== pk(end)) pts = pts.slice().reverse();
+        if (atEnd) line.push(...pts.slice(1)); else line.unshift(...pts.slice(1).reverse());
+      }
+    };
+    for (const p of ps) {
+      if (done.has(p)) continue;
+      done.add(p);
+      const line = p.pts.slice();
+      grow(line, true); grow(line, false);
+      out.push({ pts: line, key });
+    }
+  }
+  return out;
+}
+
+function resample(pts, step) {
+  const out = [pts[0]];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    let t = step - carry;
+    while (t <= d) { out.push([x0 + (x1 - x0) * t / d, y0 + (y1 - y0) * t / d]); t += step; }
+    carry = d - (t - step);
+  }
+  const last = pts[pts.length - 1];
+  if (Math.hypot(last[0] - out[out.length - 1][0], last[1] - out[out.length - 1][1]) > 0.5) out.push(last);
+  return out;
+}
+function tangents(pts) {
+  return pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l];
+  });
+}
+function runs(arr, pred) {
+  const r = []; let s = -1;
+  for (let i = 0; i <= arr.length; i++) {
+    const ok = i < arr.length && pred(arr[i]);
+    if (ok && s < 0) s = i; else if (!ok && s >= 0) { r.push([s, i]); s = -1; }
+  }
+  return r;
+}
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let md = 0, mi = -1;
+    const [x0, y0] = pts[a], [x1, y1] = pts[b], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs((pts[i][0] - x0) * dy - (pts[i][1] - y0) * dx) / l; if (d > md) { md = d; mi = i; } }
+    if (md > eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}

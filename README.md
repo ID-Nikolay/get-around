@@ -5,6 +5,8 @@ An interactive map of the public transport network — trains, S-Bahn, U-Bahn, L
 ## What the map shows
 
 - **Stations, lines and interchanges** are marked. A station served by two or more lines is drawn as a bigger black-ringed interchange.
+- **Stations sit on their lines.** Each station is drawn where its lines actually run, big enough to cover every stroke (side-by-side colours included). Lines that cross at a station meet in one circle at the crossing; lines that pass the station apart from each other get separate circles joined by a connector.
+- **Metro and commuter lines never split.** OpenStreetMap maps each track separately; for U-Bahn, S-Bahn, CAT, Lokalbahn and intercity/regional rail the parallel tracks are merged into one centre line (`scripts/collapse.mjs`). Trams and buses keep each direction as mapped.
 - **Intercity and regional trains** (Railjet, IC, REX, R, CJX …) are combined: each track is drawn once, and clicking it lists every service that uses it.
 - **S-Bahn, U-Bahn, Lokalbahn, tram and bus lines** are named individually.
 - **Same colour on the same track → one line.** Lines with different colours on the same track are drawn side by side.
@@ -16,7 +18,8 @@ An interactive map of the public transport network — trains, S-Bahn, U-Bahn, L
 | Part | What it does |
 |---|---|
 | `scripts/build-data.mjs` | Downloads the route relations from OpenStreetMap (Overpass API), applies the rules above, writes compact files to `data/` |
-| `scripts/config.mjs` | Covered states, colours, normal-service exclusions — **add more Austrian states here** |
+| `scripts/collapse.mjs` | Merges the parallel tracks of metro and commuter lines into one centre line |
+| `scripts/config.mjs` | Covered states, colours, normal-service exclusions, track-merge distances (`COLLAPSE`) — **add more Austrian states here** |
 | `.github/workflows/build-data.yml` | Runs the build on GitHub every Monday (or by hand: *Actions → Build network data → Run workflow*) and commits the new data |
 | `index.html`, `app.js`, `style.css` | The map (Leaflet), served by GitHub Pages |
 
