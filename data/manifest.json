@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-09T21:53:08.360Z",
+ "generated": "2026-12-10T08:53:22.945Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,34 +19,38 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 447384,
+   "bytes": 233708,
    "routes": 234,
-   "skippedReplacement": 0,
-   "segments": 948,
-   "stations": 970
+   "skippedReplacement": 2,
+   "segments": 720,
+   "stations": 965
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 796417,
+   "bytes": 795448,
    "routes": 1063,
    "skippedReplacement": 4,
-   "segments": 4196,
+   "segments": 4243,
    "stations": 2866
   },
   {
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 2400474,
-   "routes": 4819,
-   "skippedReplacement": 0,
+   "bytes": 2400475,
+   "routes": 4818,
+   "skippedReplacement": 1,
    "segments": 10578,
    "stations": 7812
   }
  ],
- "lines": 832,
+ "preClosure": {
+  "date": "2026-09-06T00:00:00Z",
+  "restoredRoutes": 24
+ },
+ "lines": 829,
  "categories": {
   "bus": {
    "label": "Bus",
@@ -67,6 +71,11 @@
    "label": "Intercity & regional",
    "colour": "#2b2b2b",
    "combine": true
+  },
+  "airport": {
+   "label": "City Airport Train",
+   "colour": "#6cb33f",
+   "combine": false
   },
   "sbahn": {
    "label": "S-Bahn",
