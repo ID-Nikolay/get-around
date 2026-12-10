@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T20:27:39.537Z",
+ "generated": "2026-12-10T21:11:07.586Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,10 +19,10 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 230648,
+   "bytes": 229941,
    "routes": 240,
    "skippedReplacement": 2,
-   "segments": 503,
+   "segments": 494,
    "stations": 986
   },
   {
