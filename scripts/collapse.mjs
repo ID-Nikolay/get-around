@@ -366,7 +366,7 @@ function tidyEnds(pieces) {
     // branch that already leaves along its own curve (S45 at Penzing) is not cut short by a made-up one
     let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
     const gap = Math.max(Math.hypot(e.orig[0] - J[0], e.orig[1] - J[1]), pts.length > 1 ? Math.hypot(pts[1][0] - J[0], pts[1][1] - J[1]) : 0);
-    const L = Math.min(150, len / 2, Math.max(40, 3 * gap)); if (L < 10) continue;
+    const L = Math.min(250, len / 2, Math.max(40, 6 * gap)); if (L < 10) continue;
     let acc = 0, k = 1;
     for (; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc + d >= L) break; acc += d; }
     if (k >= pts.length) continue;
