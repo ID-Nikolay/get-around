@@ -18,7 +18,6 @@ const STEP = 8;          // resample tracks every 8 m
 const MIN_RUN = 4;       // a parallel stretch must be ≥ 4 points (~30 m) to count (stops crossings from snapping)
 const MAX_GAP = 4;       // short non-parallel gaps inside a shared stretch are bridged
 const PARALLEL = 0.8;    // |cos| between directions to count as running alongside
-const RELEASE = 100;     // a branch takes back at most 100 points (~800 m) of its own track before it parts
 
 export function collapseTracks(groups, segments, cfg) {
   const out = [];
@@ -84,16 +83,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true) {
       }
       return best;
     });
-    // 2a. where a track leaves the line for good, it often runs alongside on its own tracks first (e.g. the
-    //     S45 next to the Westbahn at Penzing). Those points were matched, but they are further than `centre`
-    //     from the line: give them back to the branch, so it follows its own track from where it really parts.
-    runs(m, x => x == null).forEach(([a, b]) => {
-      if (b - a <= MAX_GAP && a > 0 && b < m.length) return;   // short gap, bridged below: not a split
-      const far = k => m[k] && Math.hypot(m[k].x - pts[k][0], m[k].y - pts[k][1]) > centre;
-      for (let k = a - 1, n = 0; k >= 0 && n < RELEASE && far(k); k--, n++) m[k] = null;
-      for (let k = b, n = 0; k < m.length && n < RELEASE && far(k); k++, n++) m[k] = null;
-    });
-    // 2b. drop short matched runs in the middle (crossings, brushing past another track)
+    // 2. drop short matched runs in the middle (crossings, brushing past another track)
     runs(m, x => x != null).forEach(([a, b]) => { if (b - a < MIN_RUN && a > 0 && b < m.length) for (let i = a; i < b; i++) m[i] = null; });
     // 3. walk the stroke
     const newPolys = [];
@@ -188,8 +178,104 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true) {
     pieces.push({ pts: [pos(l.a), pos(l.b)], key: sigKey(use) });
   }
   // tidy only after the last pass (a curved branch must not be merged again)
-  return (tidy ? tidyEnds(chain(pieces)) : chain(pieces)).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
-    .filter(s => s.ll.length >= 2);
+  return (tidy ? finish(tidyEnds(chain(absorb(dedupe(pieces))))) : chain(dedupe(pieces))).map(({ pts, key }) => ({ ll: simplify(pts, 1.5).map(toLL).map(([a, o]) => [+a.toFixed(5), +o.toFixed(5)]), s: JSON.parse(key) }))
+    .filter(s => s.ll.length >= 2 && s.ll.some(p => p[0] !== s.ll[0][0] || p[1] !== s.ll[0][1]));
+}
+
+// Pieces that run along the same path (the same stretch reached by two strokes, or a straight link next to
+// the stretch it bridges) are one piece carrying all their lines — otherwise they are drawn twice, slightly
+// apart, and split the line into short fragments.
+function dedupe(pieces) {
+  const len = pts => { let l = 0; for (let k = 1; k < pts.length; k++) l += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); return l; };
+  const dist = (p, pts) => { let b = Infinity; for (let k = 1; k < pts.length; k++) b = Math.min(b, segDist(p, pts[k - 1], pts[k])); return b; };
+  const same = (A, B) => A.every(p => dist(p, B) < 12) && B.every(p => dist(p, A) < 12);
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const ends = (A, B) => { const a0 = A[0], a1 = A[A.length - 1], b0 = B[0], b1 = B[B.length - 1]; return (d(a0, b0) < 15 && d(a1, b1) < 15) || (d(a0, b1) < 15 && d(a1, b0) < 15); };
+  const live = pieces.filter(p => p.pts.length >= 2 && len(p.pts) >= 1).map(p => ({ ...p }));
+  const G = 40, grid = new Map(), gk = p => Math.floor(p[0] / G) + ',' + Math.floor(p[1] / G);
+  live.forEach((p, i) => { const k = gk(p.pts[0]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  const gone = new Set();
+  live.forEach((p, i) => {
+    if (gone.has(i)) return;
+    const [x, y] = [Math.floor(p.pts[0][0] / G), Math.floor(p.pts[0][1] / G)], [x1, y1] = [Math.floor(p.pts[p.pts.length - 1][0] / G), Math.floor(p.pts[p.pts.length - 1][1] / G)];
+    const cand = new Set();
+    for (const [cx, cy] of [[x, y], [x1, y1]]) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of grid.get((cx + dx) + ',' + (cy + dy)) || []) if (j > i && !gone.has(j)) cand.add(j);
+    for (const j of cand) {
+      const q = live[j];
+      if (!ends(p.pts, q.pts) || !same(p.pts, q.pts)) continue;
+      p.key = unionKeys(p.key, q.key); gone.add(j);
+    }
+  });
+  return live.filter((_, i) => !gone.has(i));
+}
+// A piece that runs along part of a longer piece (typically a straight link between two nodes of the same
+// track) is folded into it: the longer piece is cut where the short one starts and ends, and the stretch in
+// between carries the lines of both.
+function absorb(pieces) {
+  const plen = pts => { let l = 0; for (let k = 1; k < pts.length; k++) l += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); return l; };
+  // arc position and distance of the point on pts nearest to p
+  const proj = (p, pts) => { let best = [Infinity, 0], acc = 0;
+    for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+      const t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (l * l))) : 0;
+      const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); if (d < best[0]) best = [d, acc + t * l]; acc += l; }
+    return best; };
+  const sample = pts => { const out = [pts[0]]; const L = plen(pts); for (let s = 8; s < L; s += 8) out.push(alongPoint(pts, s)); out.push(pts[pts.length - 1]); return out; };
+  const cutAt = (pts, s0, s1) => { // pieces of pts for [0,s0], [s0,s1], [s1,end]
+    const parts = [[], [], []]; let acc = 0; const P0 = alongPoint(pts, s0), P1 = alongPoint(pts, s1);
+    parts[0].push(pts[0]);
+    for (let k = 1; k < pts.length; k++) { acc += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+      const i = acc <= s0 ? 0 : acc <= s1 ? 1 : 2; parts[i].push(pts[k]); }
+    parts[0].push(P0); parts[1].unshift(P0); parts[1].push(P1); parts[2].unshift(P1);
+    return parts; };
+  let list = pieces.slice();
+  const boxes = new Map(), box = pts => { if (!boxes.has(pts)) { let b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of pts) b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; boxes.set(pts, b); } return boxes.get(pts); };
+  const G = 60;
+  for (let round = 0; round < 4; round++) {
+    let changed = false;
+    const grid = new Map();
+    list.forEach((p, i) => { for (const q of sample(p.pts)) { const k = Math.floor(q[0] / G) + ',' + Math.floor(q[1] / G); if (!grid.has(k)) grid.set(k, new Set()); grid.get(k).add(i); } });
+    const gone = new Set(), add = [];
+    const order = list.map((p, i) => [plen(p.pts), i]).sort((a, b) => a[0] - b[0]);
+    for (const [L, i] of order) {
+      if (gone.has(i) || L < 10 || L > 400) continue;
+      const S = sample(list[i].pts), c = new Set();
+      const [x, y] = S[0]; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of grid.get((Math.floor(x / G) + dx) + ',' + (Math.floor(y / G) + dy)) || []) c.add(j);
+      for (const j of c) {
+        if (j === i || gone.has(j)) continue;
+        const B = list[j].pts, bb = box(B); if (S.some(q => q[0] < bb[0] - 12 || q[0] > bb[2] + 12 || q[1] < bb[1] - 12 || q[1] > bb[3] + 12) || plen(B) < L + 5) continue;
+        const pr = S.map(q => proj(q, B)); if (pr.some(([d]) => d > 12)) continue;
+        // must run along B, not fold back on itself
+        let ok = true; const dir = Math.sign(pr[pr.length - 1][1] - pr[0][1]);
+        for (let k = 1; k < pr.length; k++) if ((pr[k][1] - pr[k - 1][1]) * dir < -4) { ok = false; break; }
+        if (!ok || !dir) continue;
+        const s0 = Math.min(pr[0][1], pr[pr.length - 1][1]), s1 = Math.max(pr[0][1], pr[pr.length - 1][1]);
+        const parts = cutAt(B, s0, s1), key = unionKeys(list[j].key, list[i].key);
+        if (s0 > 3) add.push({ pts: parts[0], key: list[j].key });
+        add.push({ pts: parts[1], key });
+        if (plen(B) - s1 > 3) add.push({ pts: parts[2], key: list[j].key });
+        gone.add(i); gone.add(j); changed = true; break;
+      }
+    }
+    list = list.filter((_, i) => !gone.has(i)).concat(add.filter(p => p.pts.length >= 2));
+    if (!changed) break;
+  }
+  return list;
+}
+function unionKeys(a, b) {
+  const m = new Map();
+  for (const [g, ls] of [...JSON.parse(a), ...JSON.parse(b)]) { if (!m.has(g)) m.set(g, new Set()); ls.forEach(l => m.get(g).add(l)); }
+  return JSON.stringify([...m.entries()].map(([g, s]) => [g, [...s].sort((x, y) => x - y)]).sort((x, y) => x[0] - y[0]));
+}
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+// last clean-up: tracks never turn sharply, so a point where a drawn line folds back (> 100°) is left over
+// from joining pieces — drop it, whatever the length of its arms
+function finish(pieces) {
+  for (const p of pieces) p.pts = despike(p.pts, Infinity, -0.17);
+  return dedupe(pieces);
 }
 
 // join pieces with the same lines end-to-end into longer strokes (smoother offsets, smaller files)
@@ -250,13 +336,29 @@ function tidyEnds(pieces) {
     cand.sort((a, b) => weight(b[0].p) - weight(a[0].p) || a[1] - b[1]);  // strongest piece first, then closest
     if (cand.length) { e.orig = at(e).slice(); set(e, at(cand[0][0]).slice()); e.parent = cand[0][0]; }
   }
+  // a line that still ends in the open although it carries on nearby (its track was merged a little further
+  // along) joins the nearest end of a stronger piece that carries the same line, up to 150 m away
+  const isFree = e => !e.parent && !ends.some(o => o !== e && (o.parent === e || Math.hypot(at(o)[0] - at(e)[0], at(o)[1] - at(e)[1]) <= 1));
+  for (const e of ends.slice().sort((a, b) => weight(a.p) - weight(b.p))) {
+    if (!isFree(e)) continue;
+    let best = null;
+    for (const o of ends) {
+      if (o.p === e.p || weight(o.p) <= weight(e.p) || !shares(o.p.key, e.p.key)) continue;
+      const d = Math.hypot(at(o)[0] - at(e)[0], at(o)[1] - at(e)[1]);
+      if (d <= 150 && (!best || d < best[1])) best = [o, d];
+    }
+    if (best) { e.orig = at(e).slice(); set(e, at(best[0]).slice()); e.parent = best[0]; }
+  }
   // branches leave the line they split from along a curve that starts in that line's direction
   const extra = [];
   for (const e of ends) {
     if (!e.parent) continue;
     if (splitOff(e)) continue;
-    const pts = e.i === 0 ? e.p.pts : e.p.pts.slice().reverse();
+    let pts = e.i === 0 ? e.p.pts : e.p.pts.slice().reverse();
     const J = pts[0], mp = e.parent.i === 0 ? e.parent.p.pts : e.parent.p.pts.slice().reverse(); // mp[0] = J
+    // a start that runs back along the line it joins is dropped: the branch leaves from J along its own track
+    let cut = 1; while (cut < pts.length - 2 && mp.some((q, k) => k > 0 && segDist(pts[cut], mp[k - 1], q) < 12)) cut++;
+    if (cut > 1) { pts = [J, ...pts.slice(cut)]; e.p.pts = e.i === 0 ? pts : pts.slice().reverse(); }
     const back = alongPoint(mp, 40); if (!back) continue;
     let dir = [J[0] - back[0], J[1] - back[1]]; const ld = Math.hypot(...dir); if (!ld) continue; dir = [dir[0] / ld, dir[1] / ld];
     // end of the curve: far enough along the branch to bridge the gap to its own track (3 × the gap, at
@@ -292,24 +394,32 @@ function tidyEnds(pieces) {
     const rest = withoutLines(P.key, e.p.key); if (!rest) return false;   // the branch line is not in the bundle
     const mp = e.parent.i === 0 ? P.pts : P.pts.slice().reverse();      // mp[0] = J, then into the bundle
     const pts = e.i === 0 ? e.p.pts : e.p.pts.slice().reverse();          // pts[0] = J, then along the branch
-    const bp = [e.orig || pts[0], ...pts.slice(1)];                         // the branch's own track
+    let bp = [e.orig || pts[0], ...pts.slice(1)];                           // the branch's own track…
+    const onBundle = q => { for (let k = 1; k < mp.length; k++) if (segDist(q, mp[k - 1], mp[k]) < 12) return true; return false; };
+    while (bp.length > 2 && onBundle(bp[0])) bp = bp.slice(1);              // …without any start that doubles the bundle
     // only where the bundle really forks: the other lines carry on from here, and turn less than the branch
-    const sib = ends.find(o => o !== e && o.parent === e.parent && o.p.key === rest); if (!sib) return false;
+    const sib = ends.find(o => o !== e && o.parent === e.parent && shares(o.p.key, rest)); if (!sib) return false;
     const back = alongPoint(mp, 40), fwd = back && unit([mp[0][0] - back[0], mp[0][1] - back[1]]); if (!fwd) return false;
     const heading = x => { const q = x.i === 0 ? x.p.pts : x.p.pts.slice().reverse(), f = alongPoint(q, 60), d = f && unit([f[0] - q[0][0], f[1] - q[0][1]]); return d ? d[0] * fwd[0] + d[1] * fwd[1] : 1; };
-    if (heading(e) >= heading(sib)) return false;
+    const hb = alongPoint(bp, 60), he = hb && unit([hb[0] - mp[0][0], hb[1] - mp[0][1]]);
+    if ((he ? he[0] * fwd[0] + he[1] * fwd[1] : 1) >= heading(sib)) return false;
     // where the curve meets the branch (O, within its first 80 m: the start can still be a straight stub
     // from the merge) and where it leaves the bundle (Q, up to 250 m back): the chord should halve the turn
     let best = null;
-    for (let o = 0, run = 0; o < bp.length - 1 && run <= 80; run += Math.hypot(bp[o + 1][0] - bp[o][0], bp[o + 1][1] - bp[o][1]), o++) {
+    for (let o = 0, run = 0; o < bp.length - 1 && run <= 150; run += Math.hypot(bp[o + 1][0] - bp[o][0], bp[o + 1][1] - bp[o][1]), o++) {
       const O = bp[o], ahead = alongPoint(bp.slice(o), 30);
       const b = ahead && unit([ahead[0] - O[0], ahead[1] - O[1]]); if (!b) continue;
+      // O must lie on the branch's own smooth track, not on a straight stub left from merging
+      const ahead2 = alongPoint(bp.slice(o), 60), b2 = ahead2 && unit([ahead2[0] - ahead[0], ahead2[1] - ahead[1]]);
+      if (b2 && b[0] * b2[0] + b[1] * b2[1] < 0.94) continue;
       for (let s = 0; s <= 250; s += 4) {
         const Q = alongPoint(mp, s), Q2 = alongPoint(mp, s + 20); if (!Q || !Q2) break;
         const a = unit([Q[0] - Q2[0], Q[1] - Q2[1]]), c = unit([O[0] - Q[0], O[1] - Q[1]]), h = a && unit([a[0] + b[0], a[1] + b[1]]);
         if (!a || !c || !h || c[0] * a[0] + c[1] * a[1] <= 0 || a[0] * b[0] + a[1] * b[1] > 0.985) continue;
         const score = 1 - (c[0] * h[0] + c[1] * h[1]);
-        if (!best || score < best.score - 1e-4) best = { s, Q, a, o, O, b, score };
+        // among the curves that fit, the widest one (real junctions are gentle)
+        const el = Math.hypot(O[0] - Q[0], O[1] - Q[1]);
+        if (score <= 0.02 && (!best || el > best.el)) best = { s, Q, a, o, O, b, score, el };
       }
     }
     if (!best || best.score > 0.02 || best.s < 8) return false;            // no smooth fit, or already right
@@ -317,7 +427,8 @@ function tidyEnds(pieces) {
     // cut the bundle at Q: J…Q keeps only the other lines
     let acc = 0, k = 1;
     for (; k < mp.length; k++) { const d = Math.hypot(mp[k][0] - mp[k - 1][0], mp[k][1] - mp[k - 1][1]); if (acc + d >= s) break; acc += d; }
-    if (k >= mp.length - 1) return false;                                   // the bundle is shorter than that
+   
+    if (k >= mp.length) return false;                                       // the bundle is shorter than that
     const near = mp.slice(0, k).concat([Q]), far = [Q].concat(mp.slice(k));
     P.pts = e.parent.i === 0 ? far : far.reverse();
     const piece = { pts: near, key: rest }; extra.push(piece);
@@ -325,8 +436,8 @@ function tidyEnds(pieces) {
     // part (they stay where they are), the others move to the new split point
     for (const x of ends) {
       if (x === e || x.parent !== e.parent) continue;
-      if (x.p.key === rest || withoutLines(rest, x.p.key)) x.parent = { p: piece, i: 0 };
-      else set(x, Q.slice());
+      if (shares(x.p.key, e.p.key) && !shares(x.p.key, rest)) set(x, Q.slice());
+      else x.parent = { p: piece, i: 0 };
     }
     // the branch: curve from Q (along the bundle) to O (along its own track), then its own track
     const el = Math.hypot(O[0] - Q[0], O[1] - Q[1]);
@@ -340,6 +451,11 @@ function tidyEnds(pieces) {
   }
 }
 const unit = v => { const l = Math.hypot(v[0], v[1]); return l > 1e-9 ? [v[0] / l, v[1] / l] : null; };
+// do keys a and b have a line in common?
+function shares(a, b) {
+  const B = new Map(JSON.parse(b).map(([g, ls]) => [g, new Set(ls)]));
+  return JSON.parse(a).some(([g, ls]) => B.has(g) && ls.some(l => B.get(g).has(l)));
+}
 // the lines of key `a` without those of key `b`; null if b has a line that a does not, or nothing is left
 function withoutLines(a, b) {
   const A = JSON.parse(a), B = new Map(JSON.parse(b).map(([g, ls]) => [g, new Set(ls)]));
@@ -358,7 +474,7 @@ function alongPoint(pts, dist) {
   return pts.length > 1 ? pts[pts.length - 1] : null;
 }
 // remove spikes: points where the line turns back on itself (> 110°) with a short arm (< 60 m)
-function despike(pts) {
+function despike(pts, arm = 60, cos = -0.34) {
   const d = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   let changed = true, guard = 0;
   while (changed && pts.length > 2 && guard++ < 20) {
@@ -367,7 +483,7 @@ function despike(pts) {
       const a = pts[i - 1], b = pts[i], c = pts[i + 1];
       const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
       if (!lu || !lv) { pts.splice(i, 1); changed = true; break; }
-      if ((u[0] * v[0] + u[1] * v[1]) / (lu * lv) < -0.34 && Math.min(lu, lv) < 60) { pts.splice(i, 1); changed = true; break; }
+      if ((u[0] * v[0] + u[1] * v[1]) / (lu * lv) < cos && Math.min(lu, lv) < arm) { pts.splice(i, 1); changed = true; break; }
     }
   }
   return pts;

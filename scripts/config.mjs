@@ -57,11 +57,12 @@ export const PRE_CLOSURE = {
 // shared: categories with the same value merge with each other (they run on the same railway tracks);
 // without it, a line only merges with tracks of its own colour (the U-Bahn lines never share track).
 // centre: only tracks within this distance pull the drawn line sideways (keeps split points on the main line).
+// Railway tracks up to 120 m apart are merged, so the S-Bahn stays one line through wide stations (Hauptbahnhof).
 // Trams and buses are not listed: they keep each direction as mapped.
 export const COLLAPSE = {
   ubahn:     { tol: 100 },
   lokalbahn: { tol: 40 },
-  sbahn:     { tol: 80, centre: 20, shared: 'railway' },
-  airport:   { tol: 80, centre: 20, shared: 'railway' },
-  rail:      { tol: 80, centre: 20, shared: 'railway' },
+  sbahn:     { tol: 120, centre: 20, shared: 'railway' },
+  airport:   { tol: 120, centre: 20, shared: 'railway' },
+  rail:      { tol: 120, centre: 20, shared: 'railway' },
 };
