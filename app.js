@@ -152,13 +152,14 @@ function prepareSegments(pack) {
   for (const S of segs) {
     if (S.s.length < 2) { S.ord = S.s; continue; }
     const memo = new Map();
-    // negative = a drawn left of b (Leaflet offsets: smaller index = left of the direction of travel)
+    // negative = a drawn left of b (in the direction of travel)
     const cmp = (a, b) => {
       const key = a[0] + '|' + b[0];
       if (!memo.has(key)) { const v = -part(S, true, a[0], b[0]) + part(S, false, a[0], b[0]); memo.set(key, Math.abs(v) > 0.05 ? v : 0); }
       return memo.get(key) || byDefault(a, b);
     };
-    S.ord = S.s.slice().sort(cmp);
+    // leaflet-polylineoffset puts positive offsets on the left, i.e. the last stroke is the leftmost
+    S.ord = S.s.slice().sort(cmp).reverse();
   }
 }
 
