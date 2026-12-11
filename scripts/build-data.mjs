@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, COLLAPSE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, COLLAPSE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -45,6 +45,17 @@ way(r.r)(${bbox});
 out geom qt;
 node(r.r)(${bbox});
 out qt;`;
+PLANNED.forEach((p, i) => {
+  queries[`planned${i}`] = `[out:json][timeout:900][maxsize:1073741824][date:"${p.date}"];
+rel(${p.bbox.join(',')})["type"="route"]["route"="train"]["ref"~"^(${p.refs.join('|')})$"]->.r;
+.r out body;
+way(r.r)(${bbox});
+out geom qt;
+node(r.r)(${bbox});
+out qt;
+way["highway"]["name"~"${p.newStops.map(n => n.crossing).join('|')}"](${p.bbox.join(',')});
+out geom qt;`;
+});
 for (const s of STATES) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${areaOf([s.code])}
@@ -364,22 +375,11 @@ function buildPack(json, keepRel) {
   return { groups, segments: merged, stations, used, skipped };
 }
 
-// ---------- normal service on the Stammstrecke ----------
-// Replace routes that were changed for the closure with their versions from before it.
-function restorePreClosure(cur, old) {
-  const oNodes = new Map(), oWays = new Map(), oRels = [];
-  for (const e of old.elements) {
-    if (e.type === 'node') oNodes.set(e.id, e);
-    else if (e.type === 'way' && e.geometry) oWays.set(e.id, e);
-    else if (e.type === 'relation') oRels.push(e);
-  }
+// Replace the current versions of the routes in `pick` (same relation, or same S-Bahn/CAT line) with `pick`.
+// Old ways: reuse the current way when the track is unchanged (so shared tracks stay one stroke);
+// otherwise keep the old geometry under a separate id.
+function swapIn(cur, pick, oNodes, oWays) {
   const refKey = t => { const c = classify(t); return `${c.cat}|${t.network || ''}|${c.ref}`; };
-  const pick = oRels.filter(r => {
-    const t = r.tags || {}; if (skipRoute(t)) return false;
-    const { cat, ref } = classify(t);
-    if ((cat === 'sbahn' || cat === 'airport') && PRE_CLOSURE.refs.includes(ref)) return true;
-    return r.members.some(m => m.type === 'node' && /^(stop|platform)/.test(m.role) && PRE_CLOSURE.stations.test(oNodes.get(m.ref)?.tags?.name || ''));
-  });
   const ids = new Set(pick.map(r => r.id));
   const keys = new Set(pick.filter(r => ['sbahn', 'airport'].includes(classify(r.tags || {}).cat)).map(r => refKey(r.tags)));
   const cNodes = new Map(), cWays = new Map();
@@ -391,8 +391,6 @@ function restorePreClosure(cur, old) {
     if (e.type === 'way') cWays.set(e.id, e);
     out.push(e);
   }
-  // Old ways: reuse the current way when the track is unchanged (so shared tracks stay one stroke);
-  // otherwise keep the old geometry under a separate id.
   const remap = new Map();
   for (const r of pick) for (const m of r.members) {
     if (m.type !== 'way' || remap.has(m.ref) || !oWays.has(m.ref)) continue;
@@ -402,8 +400,97 @@ function restorePreClosure(cur, old) {
   }
   for (const [id, n] of oNodes) if (!cNodes.has(id)) out.push(n);
   for (const r of pick) out.push({ ...r, members: r.members.map(m => m.type === 'way' && remap.has(m.ref) ? { ...m, ref: remap.get(m.ref) } : m) });
+  return { json: { ...cur, elements: out }, dropped };
+}
+
+// ---------- normal service on the Stammstrecke ----------
+// Replace routes that were changed for the closure with their versions from before it.
+function restorePreClosure(cur, old) {
+  const oNodes = new Map(), oWays = new Map(), oRels = [];
+  for (const e of old.elements) {
+    if (e.type === 'node') oNodes.set(e.id, e);
+    else if (e.type === 'way' && e.geometry) oWays.set(e.id, e);
+    else if (e.type === 'relation') oRels.push(e);
+  }
+  const pick = oRels.filter(r => {
+    const t = r.tags || {}; if (skipRoute(t)) return false;
+    const { cat, ref } = classify(t);
+    if ((cat === 'sbahn' || cat === 'airport') && PRE_CLOSURE.refs.includes(ref)) return true;
+    return r.members.some(m => m.type === 'node' && /^(stop|platform)/.test(m.role) && PRE_CLOSURE.stations.test(oNodes.get(m.ref)?.tags?.name || ''));
+  });
+  const { json, dropped } = swapIn(cur, pick, oNodes, oWays);
   console.log(`[preClosure] restored ${pick.length} routes from ${PRE_CLOSURE.date} (replacing ${dropped} current ones): ${[...new Set(pick.map(r => classify(r.tags || {}).ref))].sort().join(', ')}`);
-  return { json: { ...cur, elements: out }, restored: pick.length };
+  return { json, restored: pick.length };
+}
+
+// ---------- planned network ----------
+// Lines of a finished construction project: taken from OpenStreetMap before the closure, plus the new stops.
+const toXY = (p, o) => [(p[1] - o[1]) * 111320 * Math.cos(o[0] * Math.PI / 180), (p[0] - o[0]) * 110540];
+const toLL = (q, o) => [o[0] + q[1] / 110540, o[1] + q[0] / (111320 * Math.cos(o[0] * Math.PI / 180))];
+function closestOnSeg(p, a, b) {   // in metres (x, y)
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+  const q = [a[0] + t * dx, a[1] + t * dy];
+  return { q, d: Math.hypot(p[0] - q[0], p[1] - q[1]) };
+}
+// the point of the track nearest to the road (where the road crosses or passes over it)
+function meetPoint(trackLines, roadLines, o) {
+  let best = null;
+  const tr = trackLines.map(l => l.map(p => toXY(p, o))), rd = roadLines.map(l => l.map(p => toXY(p, o)));
+  const tryPair = (A, B, onA) => { for (const a of A) for (const p of a) for (const b of B) for (let k = 1; k < b.length; k++) {
+    const c = closestOnSeg(p, b[k - 1], b[k]); if (!best || c.d < best.d) best = { d: c.d, q: onA ? p : c.q }; } };
+  // where a road segment crosses a track segment
+  for (const t of tr) for (let i = 1; i < t.length; i++) for (const r of rd) for (let j = 1; j < r.length; j++) {
+    const [a, b, c, d] = [t[i - 1], t[i], r[j - 1], r[j]];
+    const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]); if (!den) continue;
+    const u = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den, v = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den;
+    if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return { d: 0, q: [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])] };
+  }
+  tryPair(rd, tr, false);   // road vertex → nearest point on the track
+  tryPair(tr, rd, true);    // track vertex near the road
+  return best;
+}
+
+function applyPlanned(cur, old, p) {
+  const oNodes = new Map(), oWays = new Map(), oRels = [], roads = [];
+  for (const e of old.elements) {
+    if (e.type === 'node') oNodes.set(e.id, e);
+    else if (e.type === 'way' && e.geometry) { if (e.tags?.highway) roads.push(e); else oWays.set(e.id, e); }
+    else if (e.type === 'relation') oRels.push(e);
+  }
+  const pick = oRels.filter(r => !skipRoute(r.tags || {}) && p.refs.includes(classify(r.tags || {}).ref));
+  if (!pick.length) throw new Error(`no ${p.refs.join('/')} routes on ${p.date}`);
+  let added = 0;
+  for (const ns of p.newStops) {
+    const re = new RegExp(ns.crossing, 'i');
+    const road = roads.filter(w => re.test(w.tags.name || '')).map(w => w.geometry.map(g => [g.lat, g.lon]));
+    for (const r of pick) {
+      const named = role => r.members.map((m, i) => ({ m, i })).filter(({ m }) => m.type === 'node' && role.test(m.role) && oNodes.get(m.ref)?.tags?.name);
+      const stops = named(/^stop/).length ? named(/^stop/) : named(/^platform/);
+      const role = stops[0] && /^platform/.test(stops[0].m.role) ? 'platform' : 'stop';
+      const at = name => stops.findIndex(({ m }) => new RegExp(name, 'i').test(oNodes.get(m.ref).tags.name));
+      const a = at(ns.between[0]), b = at(ns.between[1]);
+      if (a < 0 || b < 0 || Math.abs(a - b) !== 1) continue;   // the line does not run between these stops
+      if (stops.some(({ m }) => re.test(oNodes.get(m.ref).tags.name))) continue;   // already mapped
+      const track = r.members.filter(m => m.type === 'way' && oWays.has(m.ref)).map(m => oWays.get(m.ref).geometry.map(g => [g.lat, g.lon]));
+      let pos = null;
+      if (road.length) { const mp = meetPoint(track, road, ns.near); if (mp && mp.d < 50) pos = toLL(mp.q, ns.near); }
+      if (!pos) {   // fallback: the point of the track nearest to `near`
+        const mp = meetPoint(track, [[ns.near]], ns.near);
+        if (!mp || mp.d > 1000) { console.warn(`::warning::[planned] ${ns.name}: no track nearby on route ${r.id}`); continue; }
+        pos = toLL(mp.q, ns.near);
+        console.warn(`::warning::[planned] ${ns.name}: street "${ns.crossing}" not found at the track, placed near the given position`);
+      }
+      const id = -(9e9 + oNodes.size);
+      oNodes.set(id, { type: 'node', id, lat: +pos[0].toFixed(7), lon: +pos[1].toFixed(7), tags: { name: ns.name, railway: 'stop', public_transport: 'stop_position' } });
+      const ins = stops[Math.max(a, b)].i;   // just before the later of the two stops
+      r.members = [...r.members.slice(0, ins), { type: 'node', ref: id, role }, ...r.members.slice(ins)];
+      added++;
+    }
+  }
+  const { json, dropped } = swapIn(cur, pick, oNodes, oWays);
+  console.log(`[planned] ${p.name}: ${pick.length} routes from ${p.date} (replacing ${dropped} current ones), ${added} new stops added`);
+  return { json, routes: pick.length, newStops: added };
 }
 
 // ---------- main ----------
@@ -416,6 +503,13 @@ if (!FROM || fs.existsSync(path.join(FROM, 'preClosure.json'))) {
   if (!FROM) await sleep(45000);
   try { ({ json: railJson, restored } = restorePreClosure(railJson, await overpass('preClosure', queries.preClosure))); }
   catch (e) { console.warn(`::warning::Pre-closure Stammstrecke/CAT routes could not be downloaded (${e.message}); using current OSM data this time.`); }
+}
+manifest.planned = [];
+for (const [i, p] of PLANNED.entries()) {
+  if (FROM && !fs.existsSync(path.join(FROM, `planned${i}.json`))) continue;
+  if (!FROM) await sleep(45000);
+  try { const r = applyPlanned(railJson, await overpass(`planned${i}`, queries[`planned${i}`]), p); railJson = r.json; manifest.planned.push({ name: p.name, date: p.date, routes: r.routes, newStops: r.newStops }); }
+  catch (e) { console.warn(`::warning::Planned project "${p.name}" could not be applied (${e.message}); using current OSM data this time.`); }
 }
 const rail = buildPack(railJson, () => true);
 const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];

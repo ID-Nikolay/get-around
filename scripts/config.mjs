@@ -52,6 +52,24 @@ export const PRE_CLOSURE = {
   stations: /wien mitte|rennweg|quartier belvedere/i,  // …and every other train that stopped on the Stammstrecke
 };
 
+// Planned network: lines drawn as they will run once a construction project is finished.
+// Each project takes its lines from OpenStreetMap as they were on `date` (before the closure), replacing the
+// current versions, and adds the project's new stops. A new stop is placed on the line's track where the named
+// street (`crossing`) meets it — `near` is only a fallback position — and inserted between the stops in `between`.
+export const PLANNED = [
+  {
+    name: 'Attraktivierung Verbindungsbahn (ÖBB, finished 2036)',
+    // S80 Hütteldorf – Meidling closed from 4 Jul 2026 to the end of 2027; take the S80 from before that
+    date: '2026-07-01T00:00:00Z',
+    bbox: [48.10, 16.15, 48.34, 16.60],
+    refs: ['S80'],
+    newStops: [
+      { name: 'Wien Hietzinger Hauptstraße', between: ['Hütteldorf', 'Speising'], crossing: 'Hietzinger Hauptstraße', near: [48.1860, 16.2930] },
+      { name: 'Wien Stranzenbergbrücke',     between: ['Speising', 'Meidling'],   crossing: 'Stranzenberg',           near: [48.1700, 16.3030] },
+    ],
+  },
+];
+
 // Metro and commuter lines are drawn as ONE line: OpenStreetMap's separate tracks (one per direction,
 // several in stations) are merged into a centre line. tol = how far apart (metres) parallel tracks may be.
 // shared: categories with the same value merge with each other (they run on the same railway tracks);
