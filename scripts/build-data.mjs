@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -55,6 +55,16 @@ node(r.r)(${bbox});
 out qt;
 way["highway"]["name"~"${p.newStops.map(n => n.crossing).join('|')}"](${p.bbox.join(',')});
 out geom qt;`;
+});
+EXTENSIONS.forEach((x, i) => {
+  const names = [...new Set([x.from, x.to, ...x.newStops.map(n => n.nearStop).filter(Boolean)])].join('|');
+  const roads = x.newStops.map(n => n.crossing).filter(Boolean);
+  queries[`extend${i}`] = `[out:json][timeout:600];
+way["railway"~"^(rail|construction|disused|light_rail)$"](${x.bbox.join(',')});
+out geom;
+node["name"~"${names}"](${x.bbox.join(',')});
+out;
+${roads.length ? `way["highway"]["name"~"^(${roads.join('|')})$"](${x.bbox.join(',')});\nout geom;` : ''}`;
 });
 for (const s of STATES) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
@@ -538,6 +548,96 @@ function applyPlanned(cur, old, p) {
   return { json, routes: pick.length, newStops: added };
 }
 
+// ---------- planned extensions along existing tracks ----------
+function applyExtension(cur, data, x) {
+  const ll = n => [n.lat, n.lon];
+  const nodes = new Map(), rails = [], roads = [];
+  for (const e of data.elements) {
+    if (e.type === 'node') nodes.set(e.id, e);
+    else if (e.type === 'way' && e.geometry) (e.tags?.highway ? roads : rails).push(e);
+  }
+  // railway graph of the corridor
+  const pos = new Map(), adj = new Map();
+  const edge = (a, b, w) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, w]); };
+  for (const w of rails) {
+    const t = w.tags || {}, pen = (t.service ? 4 : 1) * (t.railway === 'rail' ? 1 : 2);
+    w.nodes.forEach((id, k) => { pos.set(id, [w.geometry[k].lat, w.geometry[k].lon]); if (k) { const d = distM(pos.get(w.nodes[k - 1]), pos.get(id)) * pen; edge(w.nodes[k - 1], id, d); edge(id, w.nodes[k - 1], d); } });
+  }
+  const routes = cur.elements.filter(e => e.type === 'relation' && !skipRoute(e.tags || {}) && classify(e.tags || {}).ref === x.ref);
+  if (!routes.length) throw new Error(`no ${x.ref} routes`);
+  const cNodes = new Map(), cWays = new Map();
+  for (const e of cur.elements) { if (e.type === 'node') cNodes.set(e.id, e); else if (e.type === 'way') cWays.set(e.id, e); }
+  const stopName = id => cNodes.get(id)?.tags?.name || '';
+  // start: the line's own track nodes near its `from` stop; end: track nodes near the `to` station
+  const fromStop = routes.flatMap(r => r.members).find(m => m.type === 'node' && new RegExp(x.from, 'i').test(stopName(m.ref)));
+  if (!fromStop) throw new Error(`no stop ${x.from} on ${x.ref}`);
+  const f = ll(cNodes.get(fromStop.ref));
+  const own = new Set(routes.flatMap(r => r.members).filter(m => m.type === 'way' && cWays.has(m.ref)).flatMap(m => cWays.get(m.ref).nodes));
+  const sources = [...pos.keys()].filter(id => own.has(id) && distM(pos.get(id), f) < 400);
+  const isStation = n => /^(station|halt|stop)$/.test(n.tags?.railway || '') || (n.tags?.public_transport && n.tags?.train === 'yes');
+  const toNodes = [...nodes.values()].filter(n => new RegExp(x.to, 'i').test(n.tags?.name || '') && isStation(n));
+  const targets = new Set([...pos.keys()].filter(id => toNodes.some(n => distM(pos.get(id), ll(n)) < 150)));
+  if (!sources.length || !targets.size) throw new Error(`track ends not found (start ${sources.length}, end ${targets.size})`);
+  // shortest path (Dijkstra)
+  const dist = new Map(), prev = new Map(), done = new Set();
+  sources.forEach(id => dist.set(id, 0));
+  let end = null;
+  while (true) {
+    let u = null, du = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < du) { u = id; du = d; }
+    if (u == null) break;
+    if (targets.has(u)) { end = u; break; }
+    done.add(u);
+    for (const [v, w] of adj.get(u) || []) if (!done.has(v) && du + w < (dist.get(v) ?? Infinity)) { dist.set(v, du + w); prev.set(v, u); }
+  }
+  if (end == null) throw new Error('no railway path between the ends');
+  const path = [end]; while (prev.has(path[0])) path.unshift(prev.get(path[0]));
+  const pts = path.map(id => pos.get(id));
+  // new stops on the path
+  const at = q => { let best = 0, bd = Infinity; pts.forEach((p, k) => { const d = distM(p, q); if (d < bd) { bd = d; best = k; } }); return best; };
+  const stops = [];
+  for (const ns of x.newStops) {
+    let p = null;
+    if (ns.crossing) {
+      const re = new RegExp(`^(${ns.crossing})$`, 'i');
+      const road = roads.filter(w => re.test(w.tags.name || '')).map(w => w.geometry.map(ll));
+      const mp = road.length && meetPoint([pts], road, pts[0]);
+      if (mp && mp.d < 50) p = toLL(mp.q, pts[0]);
+    } else {
+      const cand = [...nodes.values()].filter(n => new RegExp(ns.nearStop, 'i').test(n.tags?.name || ''));
+      let bd = Infinity; for (const n of cand) { const k = at(ll(n)), d = distM(pts[k], ll(n)); if (d < bd) { bd = d; p = pts[k]; } }
+      if (bd > 400) p = null;
+    }
+    if (!p) { console.warn(`::warning::[extend] ${ns.name}: not found near the new track, left out`); continue; }
+    stops.push({ name: ns.name, p, k: at(p) });
+  }
+  stops.sort((a, b) => a.k - b.k);
+  // add the track and the stops to the line's routes
+  const wid = -8e9 - cur.elements.length, out = [...cur.elements];
+  out.push({ type: 'way', id: wid, nodes: path, geometry: pts.map(([lat, lon]) => ({ lat, lon })), tags: { railway: 'rail' } });
+  const stopIds = stops.map((st, i) => { const id = -8.5e9 - cur.elements.length - i;
+    out.push({ type: 'node', id, lat: +st.p[0].toFixed(7), lon: +st.p[1].toFixed(7), tags: { name: st.name, railway: 'stop', public_transport: 'stop_position' } }); return id; });
+  for (const r of routes) {
+    const named = r.members.map((m, i) => ({ m, i })).filter(({ m }) => m.type === 'node' && /^(stop|platform)/.test(m.role) && stopName(m.ref));
+    if (!named.length) continue;
+    const role = /^platform/.test(named[0].m.role) && !named.some(({ m }) => /^stop/.test(m.role)) ? 'platform' : 'stop';
+    const re = new RegExp(x.from, 'i'), t = r.tags || {};
+    const newM = ids => ids.map(ref => ({ type: 'node', ref, role }));
+    if (re.test(stopName(named[named.length - 1].m.ref))) {        // runs towards `from`: continue after it
+      const last = named[named.length - 1].i;
+      r.members = [...r.members.slice(0, last + 1), ...newM(stopIds), ...r.members.slice(last + 1), { type: 'way', ref: wid, role: '' }];
+      r.tags = { ...t, to: x.toName, name: (t.name || '').replace(/=>\s*[^=]*$/, `=> ${x.toName}`) };
+    } else if (re.test(stopName(named[0].m.ref))) {                 // starts at `from`: begin at the new end
+      const first = named[0].i;
+      r.members = [...r.members.slice(0, first), ...newM([...stopIds].reverse()), ...r.members.slice(first), { type: 'way', ref: wid, role: '' }];
+      r.tags = { ...t, from: x.toName, name: (t.name || '').replace(/:\s*[^=]*=>/, `: ${x.toName} =>`) };
+    }
+  }
+  const km = pts.reduce((t, p, k) => k ? t + distM(pts[k - 1], p) : 0, 0) / 1000;
+  console.log(`[extend] ${x.name}: ${x.ref} lengthened by ${km.toFixed(1)} km, stops ${stops.map(s => s.name).join(', ')}`);
+  return { json: { ...cur, elements: out }, km: +km.toFixed(1), stops: stops.map(s => s.name) };
+}
+
 // ---------- main ----------
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', states: STATES.map(({ id, name, code }) => ({ id, name, code })), normalService: true, packs: [] };
 fs.mkdirSync(OUT, { recursive: true });
@@ -555,6 +655,13 @@ for (const [i, p] of PLANNED.entries()) {
   if (!FROM) await sleep(45000);
   try { const r = applyPlanned(railJson, await overpass(`planned${i}`, queries[`planned${i}`]), p); railJson = r.json; manifest.planned.push({ name: p.name, date: p.date, routes: r.routes, newStops: r.newStops }); }
   catch (e) { console.warn(`::warning::Planned project "${p.name}" could not be applied (${e.message}); using current OSM data this time.`); }
+}
+manifest.extensions = [];
+for (const [i, x] of EXTENSIONS.entries()) {
+  if (FROM && !fs.existsSync(path.join(FROM, `extend${i}.json`))) continue;
+  if (!FROM) await sleep(45000);
+  try { const r = applyExtension(railJson, await overpass(`extend${i}`, queries[`extend${i}`]), x); railJson = r.json; manifest.extensions.push({ name: x.name, km: r.km, stops: r.stops }); }
+  catch (e) { console.warn(`::warning::Extension "${x.name}" could not be applied (${e.message}); drawn without it this time.`); }
 }
 const rail = buildPack(railJson, () => true);
 const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];

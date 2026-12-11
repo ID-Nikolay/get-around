@@ -107,6 +107,23 @@ export const PLANNED = [
   },
 ];
 
+// Planned extensions of a line along existing tracks (e.g. freight lines): the line's routes are lengthened from the stop
+// `from` along the shortest railway path inside `bbox` to the stop `to`, and get the new stops — placed where a named street
+// crosses the track (`crossing`) or at the track point nearest an existing stop of that name (`nearStop`, e.g. a U-Bahn station).
+export const EXTENSIONS = [
+  {
+    name: 'Attraktivierung der S45 (ÖBB, 2030s)',
+    ref: 'S45',
+    from: 'Handelskai', to: 'Praterkai', toName: 'Wien Praterkai',
+    bbox: [48.195, 16.378, 48.248, 16.448],          // Handelskai – Donauuferbahn – Praterkai
+    newStops: [
+      { name: 'Wien Reichsbrücke', crossing: 'Reichsbrücke' },
+      { name: 'Wien Donaumarina',  nearStop: 'Donaumarina' },   // U2
+      { name: 'Wien Praterkai',    nearStop: 'Praterkai' },     // S80
+    ],
+  },
+];
+
 // Metro and commuter lines are drawn as ONE line: OpenStreetMap's separate tracks (one per direction,
 // several in stations) are merged into a centre line. tol = how far apart (metres) parallel tracks may be.
 // shared: categories with the same value merge with each other (they run on the same railway tracks);
