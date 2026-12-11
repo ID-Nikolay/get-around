@@ -272,7 +272,8 @@ function bullet(li) {
 }
 function isLight(hex) { const n = parseInt(String(hex).slice(1), 16); if (isNaN(n)) return false; const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 165; }
 function tipFor(grp, ls) {
-  const label = cats[grp.c]?.label || grp.c;
+  const sys = [...new Set(ls.map(li => lines[li]?.sy).filter(Boolean))];   // local transport system (bus, tram)
+  const label = sys.length ? sys.slice(0, 3).join(', ') + (sys.length > 3 ? ' …' : '') : cats[grp.c]?.label || grp.c;
   const shown = ls.slice(0, 14).map(bullet).join(' ');
   return `<div><b>${esc(label)}</b></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-width:260px">${shown}${ls.length > 14 ? ` +${ls.length - 14}` : ''}</div>`;
 }

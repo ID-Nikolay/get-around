@@ -33,6 +33,34 @@ export const UBAHN_COLOURS = {
   U1: '#e3000f', U2: '#a762a4', U3: '#ee7d00', U4: '#319f49', U5: '#2a9d9e', U6: '#a4693a',
 };
 
+// Local transport systems: every bus and tram line of one system is drawn in the system's colour, like the Wiener Linien,
+// instead of each line's own colour from OpenStreetMap. A line's system is found in this order:
+//   1. a town system named in the line's name — "Stadtbus Mödling Linie 1: …", "Citybus Baden C: …" → "Stadtbus Mödling", "Citybus Baden"
+//   2. the first entry of SYSTEMS whose `match` fits the line's OSM tags
+//   3. the line's `network` tag, unless it is a regional transport association (REGIONAL_NETWORKS), e.g. "Graz Linien"
+//   4. otherwise: regional buses / trams of that state (one colour each)
+// Systems without a colour here get one from SYSTEM_PALETTE, always the same one for the same name.
+// When adding a state: add its city systems (Graz Linien, Linz AG Linien, IVB, Salzburg O-Bus …) here if they need a fixed colour.
+const op = t => `${t.operator || ''} ${t.network || ''}`;
+export const SYSTEMS = [
+  { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
+  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || /^\d{1,3}[AB]$/.test(ref) || /^Nachtbus\b/i.test(t.name || '') },
+  { name: 'Fernbus',            cat: 'bus',  colour: '#5b8f22', match: t => /flixbus|regiojet|student agency|air ?liner|airport shuttle/i.test(`${t.name || ''} ${op(t)}`) },
+  { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
+  { name: 'Stadtbus Mödling',   cat: 'bus',  colour: '#7b3f98' },
+  { name: 'Citybus Baden',      cat: 'bus',  colour: '#00897b' },
+  { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b' },
+  { name: 'Stadtbus Krems',     cat: 'bus',  colour: '#b8860b' },
+];
+// Regional transport associations: their network tag does not name a local system.
+export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK)$/i;
+// Town systems named in the line's name.
+export const TOWN_SYSTEM = /^((?:Stadtbus|Citybus|City-Bus|Ortsbus|Stadtverkehr|Stadtlinie)\s+.+?)(?:\s+Linie)?\s+\S+\s*:/i;
+// Colours for regional lines (no local system).
+export const REGIONAL_COLOURS = { bus: '#1f5aa6', tram: '#d2232a' };
+// Colours for systems without a fixed colour (distinct from the U-Bahn, S-Bahn and regional blue).
+export const SYSTEM_PALETTE = ['#7b3f98', '#00897b', '#e07b00', '#c2185b', '#6d8f00', '#8d5524', '#0097a7', '#b8860b', '#5e35b1', '#d84315', '#2e7d32', '#ad1457'];
+
 // "Normal service" mode: ignore replacement services created for the
 // S-Bahn Stammstrecke closure (7 Sep 2026 – end of Oct 2027) and other
 // rail-replacement buses, so the map shows the network as if no construction were happening.

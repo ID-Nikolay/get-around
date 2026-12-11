@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, COLLAPSE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, COLLAPSE, SYSTEMS, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -152,7 +152,22 @@ function skipRoute(t) {
   return false;
 }
 
+// The local transport system a bus or tram line belongs to, with its colour (see SYSTEMS in config.mjs).
+function systemFor(cat, ref, t) {
+  // a town system named in the line's name comes first ("Stadtbus Wiener Neustadt 1B" is not Vienna's 1B-style bus)
+  const town = norm(t.name).match(TOWN_SYSTEM);
+  let name = town ? norm(town[1]) : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;
+  // the network tag names a local system unless it is (only) a regional transport association; "VOR;IDS JMK" is regional
+  if (!name && t.network) name = t.network.split(';').map(norm).find(n => n && !REGIONAL_NETWORKS.test(n) && !/verkehrsverbund|verbund/i.test(n));
+  if (!name) return { name: cat === 'bus' ? 'Regionalbus' : 'Regionale Straßenbahn', colour: REGIONAL_COLOURS[cat] };
+  const known = SYSTEMS.find(s => s.cat === cat && s.name.toLowerCase() === name.toLowerCase() && s.colour);
+  if (known) return { name: known.name, colour: known.colour };
+  let h = 0; for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { name, colour: SYSTEM_PALETTE[h % SYSTEM_PALETTE.length] };
+}
+
 function colourFor(cat, ref, t) {
+  if (cat === 'bus' || cat === 'tram') return systemFor(cat, ref, t).colour;   // one colour per local system
   if (cat === 'rail') return CATEGORIES.rail.colour; // combined network, one colour
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref]) return UBAHN_COLOURS[ref];
@@ -204,7 +219,7 @@ function lineFor(rel) {
   if (!lineIndex.has(key)) {
     lineIndex.set(key, lines.length);
     const from = norm(t.from), to = norm(t.to);
-    lines.push({ c: cat, r: ref, n: norm(t['name']) || ref, col, ends: new Set(from && to ? [from, to] : []), op: norm(t.operator) });
+    lines.push({ c: cat, r: ref, n: norm(t['name']) || ref, col, ends: new Set(from && to ? [from, to] : []), op: norm(t.operator), ...(cat === 'bus' || cat === 'tram' ? { sy: systemFor(cat, ref, t).name } : {}) });
   } else if (t.from && t.to) lines[lineIndex.get(key)].ends.add(norm(t.from)).add(norm(t.to));
   return lineIndex.get(key);
 }
@@ -527,7 +542,7 @@ for (const s of STATES) {
   packs.push({ id: `bus-${s.id}`, label: `Bus — ${s.name}`, ...p });
 }
 
-const linesOut = lines.map(l => ({ c: l.c, r: l.r, n: l.n, col: l.col, e: [...l.ends].slice(0, 2), ...(l.op ? { op: l.op } : {}) }));
+const linesOut = lines.map(l => ({ c: l.c, r: l.r, n: l.n, col: l.col, e: [...l.ends].slice(0, 2), ...(l.op ? { op: l.op } : {}), ...(l.sy ? { sy: l.sy } : {}) }));
 fs.writeFileSync(path.join(OUT, 'lines.json'), JSON.stringify(linesOut));
 for (const p of packs) {
   const file = `${p.id}.json`;
