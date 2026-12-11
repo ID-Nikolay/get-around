@@ -76,8 +76,11 @@ export const PLANNED = [
 // without it, a line only merges with tracks of its own colour (the U-Bahn lines never share track).
 // centre: only tracks within this distance pull the drawn line sideways (keeps split points on the main line).
 // Railway tracks up to 120 m apart are merged, so the S-Bahn stays one line through wide stations (Hauptbahnhof).
-// Trams and buses are not listed: they keep each direction as mapped.
+// Buses: both directions of a line (separate roads, carriageways or one-way pairs up to 25 m apart) are drawn as
+// one line; all buses form one family, so lines of different colours on the same street stay side by side.
+// Trams are not listed: they keep each direction as mapped.
 export const COLLAPSE = {
+  bus:       { tol: 25, centre: 15, shared: 'road' },
   ubahn:     { tol: 100 },
   lokalbahn: { tol: 40 },
   sbahn:     { tol: 120, centre: 20, shared: 'railway' },

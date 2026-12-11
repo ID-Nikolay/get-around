@@ -31,7 +31,7 @@ jobs:
           key: overpass-${{ github.run_id }}
           restore-keys: overpass-
       - name: Download OpenStreetMap routes and build map data
-        run: node scripts/build-data.mjs
+        run: node --max-old-space-size=12000 scripts/build-data.mjs
       - name: Keep downloaded OpenStreetMap data for the next run
         if: success()
         uses: actions/cache/save@v4

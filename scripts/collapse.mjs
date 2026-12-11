@@ -5,7 +5,7 @@
 // lines must look like one line, so for the categories in COLLAPSE (config.mjs) every stroke is
 // matched against the strokes already placed: points that run parallel within the tolerance are
 // merged and moved to the centre of all tracks, everything else is kept as a branch that starts and
-// ends on the merged line. Trams and buses are left exactly as mapped.
+// ends on the merged line. Buses are merged the same way; trams are left exactly as mapped.
 //
 //   collapseTracks(groups, segments, cfg)
 //     groups   [{c: category, col}]
