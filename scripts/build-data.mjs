@@ -152,6 +152,20 @@ function skipRoute(t) {
   return false;
 }
 
+// Towns that town buses start and end in, collected from all bus routes before the lines are named (see buildPack).
+// A line's town is the shortest of them its ends start with: "Zwettl Pater Werner…" → "Zwettl".
+const TOWNS = new Set();
+const rawTown = t => {
+  const town = endsTown(t);
+  // Vienna's stops are named "District, Stop" ("Breitenlee, Schukowitzgasse"): Vienna buses are Wiener Linien or regional
+  if (!town || /^wien$/i.test(town) || /,/.test(town)) return '';
+  return town.replace(/\s+(Straße|Str\.|Gasse|Platz)$/i, '');
+};
+function townOf(t) {
+  const town = rawTown(t); if (!town) return '';
+  return [...TOWNS].filter(c => town === c || town.startsWith(c + ' ')).sort((a, b) => a.length - b.length)[0] || town;
+}
+
 // The local transport system a bus or tram line belongs to, with its colour (see SYSTEMS in config.mjs).
 function systemFor(cat, ref, t) {
   // a town system named in the line's name comes first ("Stadtbus Wiener Neustadt 1B" is not Vienna's 1B-style bus)
@@ -159,8 +173,8 @@ function systemFor(cat, ref, t) {
   let name = town ? norm(town[1]) : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;
   // a town bus: short line number and both ends in the same town ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse")
   if (!name && cat === 'bus' && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(ref)) {
-    const town = endsTown(t);
-    if (town && !/^wien$/i.test(town)) name = 'Stadtbus ' + town;
+    const town = townOf(t);
+    if (town) name = 'Stadtbus ' + town;
   }
   // the network tag names a local system unless it is (only) a regional transport association; "VOR;IDS JMK" is regional
   if (!name && t.network) name = t.network.split(';').map(norm).find(n => n && !REGIONAL_NETWORKS.test(n) && !/verkehrsverbund|verbund/i.test(n));
@@ -312,6 +326,8 @@ function buildPack(json, keepRel) {
   const routes = [];             // {li, g, cat, ways: [wayId in order], stops: [{id, k, lat, lon}]}
   let used = 0, skipped = 0;
 
+  for (const rel of rels) { const t = rel.tags || {};   // towns of town buses (short line numbers), for townOf()
+    if ((t.route === 'bus' || t.route === 'trolleybus') && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(norm(t.ref))) { const tw = rawTown(t); if (tw) TOWNS.add(tw); } }
   for (const rel of rels) {
     const t = rel.tags || {};
     if (!keepRel(rel)) continue;
