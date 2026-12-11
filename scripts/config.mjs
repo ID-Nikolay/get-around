@@ -126,6 +126,36 @@ export const EXTENSIONS = [
   },
 ];
 
+// Planned new routes of U-Bahn lines (new tunnels): each line is drawn from its stops in order, along the shortest
+// U-Bahn track between them — tunnels in use or mapped as under construction in OpenStreetMap; where none is mapped, a straight
+// line. `keep`: keep the line's current route from its first stop up to this stop, then continue with `stops`.
+// A stop is the station of that name near `at` (existing or under construction in OpenStreetMap), or a new stop at `at`.
+export const REROUTES = [
+  {
+    name: 'U2xU5 1. Baustufe (Wiener Linien, 2030)',
+    ref: 'U2', from: 'Seestadt', keep: 'Schottentor',
+    stops: [
+      { name: 'Rathaus',                  at: [48.2100, 16.3552] },
+      { name: 'Neubaugasse',              at: [48.1992, 16.3526] },   // U3
+      { name: 'Pilgramgasse',             at: [48.1921, 16.3543] },   // U4
+      { name: 'Reinprechtsdorfer Straße', at: [48.1866, 16.3527] },
+      { name: 'Matzleinsdorfer Platz',    at: [48.1806, 16.3585] },   // S-Bahn
+    ],
+  },
+  {
+    name: 'U2xU5 1. Baustufe (Wiener Linien, 2030)',
+    ref: 'U5',
+    stops: [
+      { name: 'Karlsplatz',      at: [48.2010, 16.3693] },
+      { name: 'Museumsquartier', at: [48.2027, 16.3612] },
+      { name: 'Volkstheater',    at: [48.2052, 16.3580] },
+      { name: 'Rathaus',         at: [48.2100, 16.3552] },
+      { name: 'Frankhplatz',     at: [48.2150, 16.3545] },
+    ],
+  },
+];
+export const REROUTE_BBOX = [48.170, 16.335, 48.240, 16.520];   // Vienna's U-Bahn area for the U2 and U5
+
 // Metro and commuter lines are drawn as ONE line: OpenStreetMap's separate tracks (one per direction,
 // several in stations) are merged into a centre line. tol = how far apart (metres) parallel tracks may be.
 // shared: categories with the same value merge with each other (they run on the same railway tracks);

@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -67,6 +67,14 @@ node["name"~"${names}"](${x.bbox.join(',')});
 out;
 ${roads.length ? `way["highway"]["name"~"^(${roads.join('|')})$"](${x.bbox.join(',')});\nout geom;` : ''}`;
 });
+if (REROUTES.length) {
+  const names = [...new Set(REROUTES.flatMap(x => [x.from, x.keep, ...x.stops.map(st => st.name)]).filter(Boolean))].join('|');
+  queries.reroute = `[out:json][timeout:600];
+way["railway"~"^(subway|construction|proposed)$"](${REROUTE_BBOX.join(',')});
+out geom;
+node["name"~"${names}"](${REROUTE_BBOX.join(',')});
+out;`;
+}
 for (const s of STATES) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${areaOf([s.code])}
@@ -645,6 +653,93 @@ function applyExtension(cur, data, x) {
   return { json: { ...cur, elements: out }, km: +km.toFixed(1), stops: stops.map(s => s.name) };
 }
 
+// ---------- planned new U-Bahn routes ----------
+function applyReroutes(cur, data) {
+  const ll = n => [n.lat, n.lon];
+  const nodes = [], pos = new Map(), adj = new Map();
+  const edge = (a, b, w) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, w]); };
+  for (const e of data.elements) {
+    if (e.type === 'node') { if (e.tags?.name) nodes.push(e); continue; }
+    if (e.type !== 'way' || !e.geometry) continue;
+    const t = e.tags || {};
+    if (t.railway !== 'subway' && !/subway|metro/i.test(`${t.construction || ''} ${t.proposed || ''}`)) continue;   // U-Bahn tracks only
+    const pen = t.service ? 3 : 1;
+    e.nodes.forEach((id, k) => { pos.set(id, ll(e.geometry[k])); if (k) { const d = distM(pos.get(e.nodes[k - 1]), pos.get(id)) * pen; edge(e.nodes[k - 1], id, d); edge(id, e.nodes[k - 1], d); } });
+  }
+  const graphNear = (p, r) => [...pos.keys()].filter(id => distM(pos.get(id), p) < r);
+  const path = (a, b) => {   // shortest U-Bahn track from near point a to near point b, as points; null if none
+    const src = graphNear(a, 120), dst = new Set(graphNear(b, 120));
+    if (!src.length || !dst.size) return null;
+    const dist = new Map(src.map(id => [id, 0])), prev = new Map(), done = new Set(); let end = null;
+    for (;;) {
+      let u = null, du = Infinity; for (const [id, d] of dist) if (!done.has(id) && d < du) { u = id; du = d; }
+      if (u == null) break; if (dst.has(u)) { end = u; break; } done.add(u);
+      for (const [v, w] of adj.get(u) || []) if (!done.has(v) && du + w < (dist.get(v) ?? Infinity)) { dist.set(v, du + w); prev.set(v, u); }
+    }
+    if (end == null) return null;
+    const ids = [end]; while (prev.has(ids[0])) ids.unshift(prev.get(ids[0]));
+    const pts = ids.map(id => pos.get(id));
+    // no detours: a path much longer than the direct distance is not this line's tunnel
+    const len = pts.reduce((t, p, k) => k ? t + distM(pts[k - 1], p) : 0, 0);
+    return len < 2.5 * distM(a, b) + 300 ? pts : null;
+  };
+  const isStation = n => /^(station|stop|halt|construction|proposed)$/.test(n.tags.railway || '') || n.tags.subway === 'yes' || n.tags.station === 'subway' || /station|stop_position/.test(n.tags.public_transport || '');
+  // where a stop is: the U-Bahn station of that name near `at` (in use or under construction), else `at`
+  const place = st => {
+    const re = new RegExp(`^(Wien )?${st.name}\\b`, 'i');
+    const cand = nodes.filter(n => re.test(n.tags.name) && isStation(n) && distM(ll(n), st.at) < 400)
+      .sort((a, b) => (b.tags.subway === 'yes') - (a.tags.subway === 'yes') || distM(ll(a), st.at) - distM(ll(b), st.at));
+    const p = cand[0] ? ll(cand[0]) : st.at;
+    const g = graphNear(p, 150).sort((a, b) => distM(pos.get(a), p) - distM(pos.get(b), p))[0];   // on the track if there is one close by
+    return g != null ? pos.get(g) : p;
+  };
+  const cNodes = new Map(), cWays = new Map();
+  for (const e of cur.elements) { if (e.type === 'node') cNodes.set(e.id, e); else if (e.type === 'way') cWays.set(e.id, e); }
+  let out = [...cur.elements], nid = -7e9, report = [];
+  for (const x of REROUTES) {
+    const old = out.filter(e => e.type === 'relation' && !skipRoute(e.tags || {}) && classify(e.tags || {}).ref === x.ref);
+    const members = [], stopPts = [];
+    let base = old.find(r => new RegExp(x.from || '^$', 'i').test(cNodes.get(r.members.find(m => m.type === 'node' && /^stop/.test(m.role))?.ref)?.tags?.name || ''));
+    if (x.keep) {
+      if (!base) { console.warn(`::warning::[reroute] ${x.ref}: no current route from ${x.from}; skipped`); continue; }
+      // the current route up to the `keep` stop: its stops, and its ways up to the one that stop lies on
+      const stops = base.members.filter(m => m.type === 'node' && /^stop/.test(m.role) && cNodes.has(m.ref));
+      const k = stops.findIndex(m => new RegExp(x.keep, 'i').test(cNodes.get(m.ref).tags?.name || ''));
+      if (k < 0) { console.warn(`::warning::[reroute] ${x.ref}: stop ${x.keep} not found; skipped`); continue; }
+      const keepNode = cNodes.get(stops[k].ref), kp = ll(keepNode);
+      const ways = base.members.filter(m => m.type === 'way' && cWays.has(m.ref));
+      let wi = ways.findIndex(m => cWays.get(m.ref).nodes.includes(keepNode.id));
+      if (wi < 0) wi = ways.reduce((bi, m, i) => { const d = Math.min(...cWays.get(m.ref).geometry.map(g => distM([g.lat, g.lon], kp))); return d < bi[1] ? [i, d] : bi; }, [-1, Infinity])[0];
+      members.push(...stops.slice(0, k + 1).map(m => ({ ...m, role: 'stop' })), ...ways.slice(0, wi + 1).map(m => ({ ...m, role: '' })));
+      stopPts.push(kp);
+    }
+    const legs = []; let straight = 0;
+    for (const st of x.stops) {
+      const p = place(st);
+      const id = nid--; out.push({ type: 'node', id, lat: +p[0].toFixed(7), lon: +p[1].toFixed(7), tags: { name: st.name, railway: 'stop', public_transport: 'stop_position', subway: 'yes' } });
+      members.push({ type: 'node', ref: id, role: 'stop' });
+      if (stopPts.length) {
+        const a = stopPts[stopPts.length - 1];
+        let pts = path(a, p); if (!pts) { pts = [a, p]; straight++; }
+        pts = [a, ...pts, p];   // from stop to stop exactly
+        const ids = pts.map(q => { const i = nid--; out.push({ type: 'node', id: i, lat: q[0], lon: q[1] }); return i; });
+        const wid = nid--; out.push({ type: 'way', id: wid, nodes: ids, geometry: pts.map(([lat, lon]) => ({ lat, lon })), tags: { railway: 'subway' } });
+        legs.push({ type: 'way', ref: wid, role: '' });
+      }
+      stopPts.push(p);
+    }
+    members.push(...legs);
+    const firstName = x.keep ? cNodes.get(members[0].ref)?.tags?.name || x.from : x.stops[0].name, lastName = x.stops[x.stops.length - 1].name;
+    const t = base?.tags || old[0]?.tags || {};
+    out = out.filter(e => !old.includes(e));
+    out.push({ type: 'relation', id: nid--, tags: { type: 'route', route: 'subway', ref: x.ref, name: `${x.ref}: ${firstName} => ${lastName}`, from: firstName, to: lastName, network: t.network || 'VOR', operator: t.operator || 'Wiener Linien' }, members });
+    report.push(`${x.ref} ${firstName} – ${lastName} (${x.stops.length} new stops${straight ? `, ${straight} straight` : ''})`);
+    if (straight) console.warn(`::warning::[reroute] ${x.ref}: ${straight} stretch(es) without a mapped tunnel, drawn straight`);
+  }
+  console.log(`[reroute] ${report.join('; ')}`);
+  return { json: { ...cur, elements: out }, report };
+}
+
 // ---------- main ----------
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', states: STATES.map(({ id, name, code }) => ({ id, name, code })), normalService: true, packs: [] };
 fs.mkdirSync(OUT, { recursive: true });
@@ -688,6 +783,11 @@ for (const [i, x] of EXTENSIONS.entries()) {
   if (!FROM) await sleep(45000);
   try { const r = applyExtension(railJson, await overpass(`extend${i}`, queries[`extend${i}`]), x); railJson = r.json; manifest.extensions.push({ name: x.name, km: r.km, stops: r.stops }); }
   catch (e) { console.warn(`::warning::Extension "${x.name}" could not be applied (${e.message}); drawn without it this time.`); }
+}
+if (REROUTES.length && (!FROM || fs.existsSync(path.join(FROM, 'reroute.json')))) {
+  if (!FROM) await sleep(30000);
+  try { const r = applyReroutes(railJson, await overpass('reroute', queries.reroute)); railJson = r.json; manifest.reroutes = r.report; }
+  catch (e) { console.warn(`::warning::Planned U-Bahn routes could not be applied (${e.message}); drawn as today this time.`); }
 }
 const rail = buildPack(railJson, () => true);
 const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];
