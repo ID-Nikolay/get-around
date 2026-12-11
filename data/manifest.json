@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T16:26:09.269Z",
+ "generated": "2026-12-11T19:07:42.827Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -16,6 +16,16 @@
    "id": "bgld",
    "name": "Burgenland",
    "code": "AT-1"
+  },
+  {
+   "id": "ooe",
+   "name": "Oberösterreich",
+   "code": "AT-4"
+  },
+  {
+   "id": "stmk",
+   "name": "Steiermark",
+   "code": "AT-6"
   }
  ],
  "normalService": true,
@@ -24,17 +34,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 233350,
-   "routes": 246,
-   "skippedReplacement": 2,
-   "segments": 511,
-   "stations": 1005
+   "bytes": 395655,
+   "routes": 360,
+   "skippedReplacement": 11,
+   "segments": 892,
+   "stations": 1691
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 502111,
+   "bytes": 502113,
    "routes": 1063,
    "skippedReplacement": 4,
    "segments": 1718,
@@ -44,11 +54,21 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1542184,
+   "bytes": 1548394,
    "routes": 4818,
    "skippedReplacement": 1,
-   "segments": 5020,
-   "stations": 7812
+   "segments": 5027,
+   "stations": 7849
+  },
+  {
+   "id": "bus-ooe",
+   "label": "Bus — Oberösterreich",
+   "file": "bus-ooe.json",
+   "bytes": 932337,
+   "routes": 1313,
+   "skippedReplacement": 17,
+   "segments": 3180,
+   "stations": 4539
   }
  ],
  "planned": [
@@ -70,12 +90,21 @@
    ]
   }
  ],
+ "reroutes": [
+  "U2 Seestadt – Matzleinsdorfer Platz (5 new stops)",
+  "U5 Karlsplatz – Frankhplatz (5 new stops)"
+ ],
  "preClosure": {
   "date": "2026-09-06T00:00:00Z",
-  "restoredRoutes": 24
+  "restoredRoutes": 22
  },
- "lines": 913,
+ "lines": 1423,
  "categories": {
+  "coach": {
+   "label": "Long-distance bus",
+   "colour": "#5b8f22",
+   "combine": false
+  },
   "bus": {
    "label": "Bus",
    "colour": "#1f5aa6",
