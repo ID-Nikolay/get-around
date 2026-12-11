@@ -31,6 +31,10 @@ export const CATEGORIES = {
   ubahn:     { label: 'U-Bahn',              colour: '#555555', combine: false },
 };
 
+// High-speed trains: tracks used by Railjet or ICE trains are drawn in this colour (with every service on them),
+// the rest of the intercity & regional network in the category colour.
+export const HIGH_SPEED = { colour: '#7b1e3a', label: 'Railjet & ICE', match: /^(RJX?|ICE)\b/ };
+
 // Official Wiener Linien U-Bahn colours (override OSM tags so they are always right).
 export const UBAHN_COLOURS = {
   U1: '#e3000f', U2: '#a762a4', U3: '#ee7d00', U4: '#319f49', U5: '#2a9d9e', U6: '#a4693a',

@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -215,7 +215,7 @@ function systemFor(cat, ref, t) {
 
 function colourFor(cat, ref, t) {
   if (cat === 'bus' || cat === 'tram' || cat === 'coach') return systemFor(cat, ref, t).colour;   // one colour per system
-  if (cat === 'rail') return CATEGORIES.rail.colour; // combined network, one colour
+  if (cat === 'rail') return HIGH_SPEED.match.test(ref) ? HIGH_SPEED.colour : CATEGORIES.rail.colour; // combined network
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref]) return UBAHN_COLOURS[ref];
   let c = norm(t.colour).toLowerCase();
@@ -379,6 +379,12 @@ function buildPack(json, keepRel) {
     const u = wayUse.get(wid);
     if (!u.has(r.g)) u.set(r.g, new Set());
     u.get(r.g).add(r.li);
+  }
+  // a track used by a Railjet or ICE is one high-speed (wine red) stroke carrying all its trains, not two strokes side by side
+  const hs = groups.findIndex(g => g.c === 'rail' && g.col === HIGH_SPEED.colour);
+  if (hs >= 0) for (const u of wayUse.values()) {
+    if (!u.has(hs)) continue;
+    for (const [g, ls] of [...u]) if (g !== hs && groups[g].c === 'rail') { ls.forEach(l => u.get(hs).add(l)); u.delete(g); }
   }
 
   // --- merge ways with identical signature into chains ---
