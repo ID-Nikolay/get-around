@@ -138,7 +138,11 @@ function classify(t) {
   if (/^CAT$/i.test(ref) || /city ?airport ?train/i.test(`${name} ${t.operator || ''}`)) return { cat: 'airport', ref: 'CAT' };
   if (route === 'subway') return { cat: 'ubahn', ref: ref || name };
   // buses first: Wiener Lokalbahnen also runs bus lines (e.g. 450), which are buses, not the Badner Bahn
-  if (route === 'bus' || route === 'trolleybus') return { cat: 'bus', ref: ref || name };
+  if (route === 'bus' || route === 'trolleybus') {
+    // long-distance coaches (Flixbus, RegioJet, airport buses) are their own layer, not local buses
+    const coach = SYSTEMS.find(s => s.cat === 'coach');
+    return { cat: coach?.match?.(t, ref || name) ? 'coach' : 'bus', ref: ref || name };
+  }
   if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lokalbahn', ref: 'WLB' };
   if (route === 'light_rail') return { cat: 'lokalbahn', ref: ref || name };
   if (route === 'tram') return { cat: 'tram', ref: ref || name };
@@ -210,7 +214,7 @@ function systemFor(cat, ref, t) {
 }
 
 function colourFor(cat, ref, t) {
-  if (cat === 'bus' || cat === 'tram') return systemFor(cat, ref, t).colour;   // one colour per local system
+  if (cat === 'bus' || cat === 'tram' || cat === 'coach') return systemFor(cat, ref, t).colour;   // one colour per system
   if (cat === 'rail') return CATEGORIES.rail.colour; // combined network, one colour
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref]) return UBAHN_COLOURS[ref];
@@ -252,18 +256,18 @@ const distM = (a, b) => {
 // lines: shared registry so ids are stable across packs
 const lines = [];           // {c: cat, r: ref, n: name, col: colour}
 const lineIndex = new Map(); // key → idx
-const rank = { ubahn: 6, sbahn: 5, airport: 5, rail: 4, lokalbahn: 3, tram: 2, bus: 1 };
+const rank = { ubahn: 6, sbahn: 5, airport: 5, rail: 4, lokalbahn: 3, tram: 2, bus: 1, coach: 0 };
 
 function lineFor(rel) {
   const t = rel.tags || {};
   const { cat, ref } = classify(t);
   const col = colourFor(cat, ref, t);
   // bus and tram lines of different systems are different lines even with the same number (Wiener Neustadt 6 ≠ St. Pölten LUP 6)
-  const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${t.network || ''}|${cat === 'bus' || cat === 'tram' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
+  const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${t.network || ''}|${cat === 'bus' || cat === 'tram' || cat === 'coach' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
   if (!lineIndex.has(key)) {
     lineIndex.set(key, lines.length);
     const from = norm(t.from), to = norm(t.to);
-    lines.push({ c: cat, r: ref, n: norm(t['name']) || ref, col, ends: new Set(from && to ? [from, to] : []), op: norm(t.operator), ...(cat === 'bus' || cat === 'tram' ? { sy: systemFor(cat, ref, t).name } : {}) });
+    lines.push({ c: cat, r: ref, n: norm(t['name']) || ref, col, ends: new Set(from && to ? [from, to] : []), op: norm(t.operator), ...(cat === 'bus' || cat === 'tram' || cat === 'coach' ? { sy: systemFor(cat, ref, t).name } : {}) });
   } else if (t.from && t.to) lines[lineIndex.get(key)].ends.add(norm(t.from)).add(norm(t.to));
   return lineIndex.get(key);
 }

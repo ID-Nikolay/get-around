@@ -20,6 +20,7 @@ export const OVERPASS_ENDPOINTS = [
 // Categories, in drawing order (bottom → top).
 // "combine": every route in the category is drawn as one network ("Intercity & regional").
 export const CATEGORIES = {
+  coach:     { label: 'Long-distance bus',   colour: '#5b8f22', combine: false },
   bus:       { label: 'Bus',                 colour: '#1f5aa6', combine: false },
   tram:      { label: 'Tram',                colour: '#d2232a', combine: false },
   lokalbahn: { label: 'Lokalbahn',           colour: '#1b4f8f', combine: false },
@@ -55,7 +56,7 @@ export function endsTown(t) {
 export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
   { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t))) || /^Nachtbus\b/i.test(t.name || '') },
-  { name: 'Fernbus',            cat: 'bus',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
+  { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
   { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
   { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b', match: t => /neustädter stadtwerke|wnsks/i.test(op(t)) },
   { name: 'Stadtbus Mödling',   cat: 'bus',  colour: '#7b3f98' },
@@ -67,7 +68,7 @@ export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbun
 // Town systems named in the line's name.
 export const TOWN_SYSTEM = /^((?:Stadtbus|Citybus|City-Bus|Ortsbus|Stadtverkehr|Stadtlinie)\s+.+?)(?:\s+Linie)?\s+\S+\s*:/i;
 // Colours for regional lines (no local system).
-export const REGIONAL_COLOURS = { bus: '#1f5aa6', tram: '#d2232a' };
+export const REGIONAL_COLOURS = { bus: '#1f5aa6', tram: '#d2232a', coach: '#5b8f22' };
 // Colours for systems without a fixed colour (distinct from the U-Bahn, S-Bahn and regional blue).
 export const SYSTEM_PALETTE = ['#7b3f98', '#00897b', '#e07b00', '#c2185b', '#6d8f00', '#8d5524', '#0097a7', '#b8860b', '#5e35b1', '#d84315', '#2e7d32', '#ad1457'];
 
@@ -167,6 +168,7 @@ export const REROUTE_BBOX = [48.170, 16.335, 48.240, 16.520];   // Vienna's U-Ba
 // Trams are not listed: they keep each direction as mapped.
 export const COLLAPSE = {
   bus:       { tol: 25, centre: 15, shared: 'road' },
+  coach:     { tol: 25, centre: 15, shared: 'road' },
   ubahn:     { tol: 100 },
   lokalbahn: { tol: 40 },
   sbahn:     { tol: 120, centre: 20, shared: 'railway' },

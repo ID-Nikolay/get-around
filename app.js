@@ -1,9 +1,9 @@
 // Get Around — map app
 {
-const CAT_ORDER = ['bus', 'tram', 'lokalbahn', 'rail', 'airport', 'sbahn', 'ubahn']; // bottom → top
-const CAT_DEFAULT = { bus: false, tram: true, lokalbahn: true, rail: true, airport: true, sbahn: true, ubahn: true };
-const CAT_MINZOOM = { bus: 12, tram: 11, lokalbahn: 8, rail: 7, airport: 8, sbahn: 8, ubahn: 10 };
-const CAT_WIDTH = { bus: .6, tram: .75, lokalbahn: .9, rail: 1, airport: 1, sbahn: 1, ubahn: 1.15 };
+const CAT_ORDER = ['coach', 'bus', 'tram', 'lokalbahn', 'rail', 'airport', 'sbahn', 'ubahn']; // bottom → top
+const CAT_DEFAULT = { coach: false, bus: false, tram: true, lokalbahn: true, rail: true, airport: true, sbahn: true, ubahn: true };
+const CAT_MINZOOM = { coach: 9, bus: 12, tram: 11, lokalbahn: 8, rail: 7, airport: 8, sbahn: 8, ubahn: 10 };
+const CAT_WIDTH = { coach: .6, bus: .6, tram: .75, lokalbahn: .9, rail: 1, airport: 1, sbahn: 1, ubahn: 1.15 };
 const RAPID = new Set(['rail', 'airport', 'sbahn', 'ubahn', 'lokalbahn']);
 
 const $ = s => document.querySelector(s);
@@ -507,7 +507,7 @@ function drawStations() {
 // Small line bullets (U6, S45, 49, 13A) on the strokes, so the network can be read without clicking: one per stretch of
 // line, at least ~300 px apart for the same line, never over a station name or another bullet. Trams from zoom 14,
 // buses from zoom 16; the combined intercity & regional network has no line names to show.
-const TAG_MINZOOM = { ubahn: 10, sbahn: 10, airport: 11, lokalbahn: 11, tram: 14, bus: 16 };
+const TAG_MINZOOM = { ubahn: 10, sbahn: 10, airport: 11, lokalbahn: 11, tram: 14, bus: 16, coach: 13 };
 function drawLineTags(placed, z) {
   const b = map.getBounds(), size = map.getSize(), seen = new Map();   // line → points where it is already tagged
   const cand = [];
@@ -610,7 +610,7 @@ function renderLayerList() {
   $('#layers').innerHTML = CAT_ORDER.slice().reverse().filter(c => cats[c]).map(c => `<li><label><input type="checkbox" data-cat="${c}" ${enabled[c] ? 'checked' : ''}><span class="sw" style="background:${esc(cats[c].colour)}"></span>${esc(cats[c].label)}</label><span class="count">${c === 'rail' ? (counts[c] || 0) + ' services' : (counts[c] || 0) + ' lines'}</span></li>`).join('');
   document.querySelectorAll('[data-cat]').forEach(cb => cb.onchange = async () => {
     enabled[cb.dataset.cat] = cb.checked; store.set('enabled', enabled);
-    if (cb.dataset.cat === 'bus' && cb.checked) await loadBuses();
+    if ((cb.dataset.cat === 'bus' || cb.dataset.cat === 'coach') && cb.checked) await loadBuses();   // coaches are in the bus files
     restyle.sig = null; restyle();
   });
 }
@@ -675,7 +675,7 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
     lines = await getJSON('data/lines.json');
     renderLayerList();
     await loadPack('rail');
-    if (enabled.bus) await loadBuses();
+    if (enabled.bus || enabled.coach) await loadBuses();
     restyle.sig = null; restyle();
     setStatus(statusText());
   } catch (err) {
