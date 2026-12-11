@@ -31,6 +31,9 @@ export const CATEGORIES = {
   ubahn:     { label: 'U-Bahn',              colour: '#555555', combine: false },
 };
 
+// Fixed S-Bahn colours (override OpenStreetMap): S80 Hütteldorf – Aspern Nord in light purple (distinct from the U2's purple).
+export const SBAHN_COLOURS = { S80: '#b39ddb' };
+
 // High-speed trains: tracks used by Railjet or ICE trains are drawn in this colour (with every service on them),
 // the rest of the intercity & regional network in the category colour.
 export const HIGH_SPEED = { colour: '#7b1e3a', label: 'Railjet & ICE', match: /^(RJX?|ICE)\b/ };
