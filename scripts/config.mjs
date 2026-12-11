@@ -1,15 +1,16 @@
 // Get Around — build configuration
-// Add more Austrian states here later (AT-2 Kärnten, AT-4 Oberösterreich,
-// AT-5 Salzburg, AT-6 Steiermark, AT-7 Tirol, AT-8 Vorarlberg).
+// Add more Austrian states here later (AT-2 Kärnten, AT-5 Salzburg, AT-7 Tirol, AT-8 Vorarlberg).
 export const STATES = [
   { code: 'AT-9', id: 'wien', name: 'Wien' },
   { code: 'AT-3', id: 'noe',  name: 'Niederösterreich' },
   { code: 'AT-1', id: 'bgld', name: 'Burgenland' },
+  { code: 'AT-4', id: 'ooe',  name: 'Oberösterreich' },
+  { code: 'AT-6', id: 'stmk', name: 'Steiermark' },
 ];
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
 // routes that leave the covered states (e.g. Railjets to Munich or Budapest).
-export const BBOX = [46.80, 14.40, 49.05, 17.20];   // south to Jennersdorf (Burgenland)
+export const BBOX = [46.55, 12.70, 49.05, 17.20];   // west to Braunau (Upper Austria), south to Bad Radkersburg (Styria)
 
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -57,6 +58,10 @@ export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
   { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t))) || /^Nachtbus\b/i.test(t.name || '') },
   { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
+  { name: 'Linz AG Linien',     cat: 'tram', colour: '#c8102e', match: t => /linz ag/i.test(op(t)) },
+  { name: 'Linz AG Linien',     cat: 'bus',  colour: '#7a1f5c', match: t => /linz ag/i.test(op(t)) },   // buses and trolleybuses
+  { name: 'Graz Linien',        cat: 'tram', colour: '#3f8f29', match: t => /graz linien|holding graz/i.test(op(t)) },
+  { name: 'Graz Linien',        cat: 'bus',  colour: '#00696b', match: t => /graz linien|holding graz/i.test(op(t)) },
   { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
   { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b', match: t => /neustädter stadtwerke|wnsks/i.test(op(t)) },
   { name: 'Stadtbus Mödling',   cat: 'bus',  colour: '#7b3f98' },
