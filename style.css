@@ -66,6 +66,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);margin:16px 0 8px}
 
 .stn-label{background:light-dark(rgba(255,255,255,.88),rgba(18,26,38,.88));color:var(--ink);border:0;box-shadow:none;padding:1px 5px;font-size:12px;font-weight:500;border-radius:4px}
 .stn-label.major{font-weight:700;font-size:13px}
+.stn-label.minor{font-size:11px;color:light-dark(#3d4b5c,#c3ccd6)}
 .stn-label::before{display:none}
 .leaflet-tooltip-left.stn-label,.leaflet-tooltip-right.stn-label,.leaflet-tooltip-top.stn-label,.leaflet-tooltip-bottom.stn-label{margin:0}
 .leaflet-tooltip.line-tip{font:inherit;font-size:13px;padding:6px 8px}

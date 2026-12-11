@@ -427,6 +427,14 @@ function drawStations() {
     // points (layer pixels) where the station's lines run, with the half-width of their strokes
     const pts = stationGeometry(s).map(p => ({ P: map.latLngToLayerPoint(p.ll), h: bundleHalf(p.seg, z) }));
     if (!pts.length) pts.push({ P: map.latLngToLayerPoint([s.a, s.o]), h: 0 });
+    // stations without an interchange: a small dot on the line, in the line's colour
+    if (!inter) {
+      const c = L.point(pts.reduce((t, p) => t + p.P.x, 0) / pts.length, pts.reduce((t, p) => t + p.P.y, 0) / pts.length);
+      const r = (z <= 13 ? 2 : z <= 15 ? 2.5 : 3) + (v.rapid ? 0.5 : 0), ll = map.layerPointToLatLng(c);
+      stationGroup.addLayer(L.circleMarker(ll, { renderer: stationRenderer, radius: r, color: ring, weight: 1.5, fillColor: '#fff', fillOpacity: 1, opacity }).on('click', e => { L.DomEvent.stop(e); showStation(s); }));
+      v.anchor = ll; v.r = r + 1;
+      continue;
+    }
     // points whose circles would touch become one circle
     const parent = pts.map((_, i) => i);
     const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
@@ -463,14 +471,14 @@ function drawStations() {
     if (labels >= 400) break;
     const text = shortName(v.s.n);
     const p = map.latLngToContainerPoint(v.anchor);
-    const w = text.length * (v.inter ? 7.4 : 6.8) + 10, h = 18, dx = v.r + 4;
+    const w = text.length * (v.inter ? 7.4 : 6.2) + 10, h = v.inter ? 18 : 16, dx = v.r + 4;
     const spots = [[dx, -h / 2, 'right'], [-dx - w, -h / 2, 'left'], [-w / 2, -h - v.r - 2, 'top'], [-w / 2, v.r + 2, 'bottom']];
     const free = spots.find(([x, y]) => { const r = [p.x + x, p.y + y, p.x + x + w, p.y + y + h]; return !placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]); });
     if (!free) continue;
     placed.push([p.x + free[0], p.y + free[1], p.x + free[0] + w, p.y + free[1] + h]);
     labels++;
     const off = { right: [dx, 0], left: [-dx, 0], top: [0, -v.r - 2], bottom: [0, v.r + 2] }[free[2]];
-    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.tier <= 2 ? ' major' : ''), interactive: false }).setLatLng(v.anchor).setContent(esc(text)));
+    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.tier <= 2 ? ' major' : v.inter ? '' : ' minor'), interactive: false }).setLatLng(v.anchor).setContent(esc(text)));
   }
 }
 // "Wien Hütteldorf" → "Hütteldorf" on the map (full name stays in the info panel)
