@@ -403,8 +403,14 @@ function buildPack(json, keepRel) {
     const r = rank[st.cat];
     c.names.set(st.name, (c.names.get(st.name) || 0) + r * 10 + 1);
   }
+  const displayName = c => {
+    const fix = STATION_NAMES[c.k];
+    if (typeof fix === 'string') return fix;
+    if (fix && [...c.names.keys()].some(n => fix.if.test(n))) return fix.name;
+    return [...c.names.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  };
   const stations = clusters.map(c => ({
-    n: STATION_NAMES[c.k] || [...c.names.entries()].sort((a, b) => b[1] - a[1])[0][0],
+    n: displayName(c),
     k: c.k,
     a: +c.lat.toFixed(5), o: +c.lon.toFixed(5),
     l: [...c.lines].sort((a, b) => a - b),

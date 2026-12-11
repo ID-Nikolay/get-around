@@ -134,9 +134,14 @@ export const STATION_ALIASES = {
   'wien mitte-landstraße': 'mitte',
   'mitte-landstraße': 'mitte',
   'mitte cat': 'mitte',                 // City Airport Train terminal
+  'südtiroler platz-hauptbahnhof': 'hauptbahnhof',   // U1 Südtiroler Platz – Wien Hauptbahnhof
+  'südtiroler platz - hauptbahnhof': 'hauptbahnhof',
+  'südtiroler platz': 'hauptbahnhof',
 };
 
-// Display names for stations whose stops carry different names (key → name shown on the map).
+// Display names for stations whose stops carry different names (key → name shown on the map, or { name, if: pattern one of the
+// station's stop names must match }).
 export const STATION_NAMES = {
   'mitte': 'Landstraße/Wien Mitte',
+  'hauptbahnhof': { name: 'Wien Hauptbahnhof', if: /südtiroler|^wien hauptbahnhof$/i },   // only Vienna's, not other towns' "Hauptbahnhof" stops
 };
