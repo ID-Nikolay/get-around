@@ -372,6 +372,34 @@ function bundleHalf(seg, z) {
   return n * w / 2;
 }
 
+// How important a station is (1 = most). Zoomed out only the important ones are drawn; zooming in adds the rest.
+//  1 hubs: long-distance trains (Railjet, IC, EC, Nightjet, WESTbahn …), 2+ U-Bahn lines, or U-Bahn + another rapid mode
+//  2 interchanges between rapid modes (S-Bahn, Lokalbahn, CAT, REX/CJX trains), and stations with REX/CJX trains
+//  3 other U-Bahn, S-Bahn, Lokalbahn and regional train stops
+//  4 tram stops with 2+ lines, 5 other tram stops, 6 bus stops with 2+ lines, 7 other bus stops
+// Only lines whose layer is switched on count.
+const LONG_TRAIN = /^(RJX?|ICE?|EC|EN|NJ|WB|D)\b/, FAST_REGIONAL = /^(CJX|REX)\b/;
+const TIER_ZOOM = { 1: [8, 9], 2: [11, 12], 3: [13, 14], 4: [14, 15], 5: [15, 16], 6: [15, 16], 7: [16, 17] }; // [draw from, label from]
+function stationTier(s) {
+  const modes = new Set(), other = new Set(); let rapid = 0, ubahn = 0, long = false, fast = false, tram = false;
+  for (const li of s.l) {
+    const l = lines[li]; if (!l || !enabled[l.c]) continue;
+    if (RAPID.has(l.c)) {
+      rapid++;
+      if (l.c === 'ubahn') ubahn++;
+      if (l.c !== 'rail') modes.add(l.c);
+      else if (LONG_TRAIN.test(l.r) || FAST_REGIONAL.test(l.r)) { modes.add('rail'); fast = true; long ||= LONG_TRAIN.test(l.r); }
+    } else { other.add(li); if (l.c === 'tram') tram = true; }
+  }
+  if (rapid) {
+    if (long || ubahn >= 2 || (ubahn && modes.size >= 2)) return 1;
+    if (modes.size >= 2 || fast) return 2;
+    return 3;
+  }
+  if (tram) return other.size >= 2 ? 4 : 5;
+  return other.size >= 2 ? 6 : 7;
+}
+
 function drawStations() {
   stationGroup.clearLayers(); labelGroup.clearLayers();
   const z = map.getZoom(); const b = map.getBounds().pad(0.2);
@@ -383,16 +411,16 @@ function drawStations() {
     const cat = lines[top].c; if (!catVisible(cat)) continue;
     const inter = unitsAt(s).size >= 2;
     const rapid = RAPID.has(cat);
-    const minZ = rapid ? (inter ? 9 : 11) : cat === 'tram' ? (inter ? 13 : 14) : 15;
-    if (z < minZ) continue;
-    vis.push({ s, top, inter, rapid, cat });
+    const tier = stationTier(s);
+    if (z < TIER_ZOOM[tier][0]) continue;
+    vis.push({ s, top, inter, rapid, cat, tier });
   }
   // draw interchanges last so they sit on top
   vis.sort((a, b) => a.inter - b.inter || RAPID.has(a.cat) - RAPID.has(b.cat));
   const r0 = z <= 11 ? 3 : z <= 13 ? 4 : 5;
   for (const v of vis) {
     const { s, inter, top } = v;
-    const rMin = inter ? r0 + 2 : r0 - (v.rapid ? 0 : 1);
+    const rMin = v.tier === 1 ? r0 + 3 : inter ? r0 + 2 : r0 - (v.rapid ? 0 : 1);
     const ringW = inter ? 2.6 : 2;
     const ring = inter ? '#111' : lines[top].col;
     const opacity = focusLine == null || s.l.includes(focusLine) ? 1 : .25;
@@ -429,8 +457,8 @@ function drawStations() {
   }
   // labels: most important first, skip any that would overlap one already placed
   const placed = [];
-  const prio = v => (v.inter ? 100 : 0) + (v.rapid ? 50 : 0) + CAT_ORDER.indexOf(v.cat) * 5 + unitsAt(v.s).size;
-  const cand = vis.filter(v => (v.rapid && (z >= 13 || (z >= 11 && v.inter))) || (!v.rapid && z >= 15)).sort((a, b) => prio(b) - prio(a));
+  const prio = v => (10 - v.tier) * 100 + (v.inter ? 50 : 0) + CAT_ORDER.indexOf(v.cat) * 5 + unitsAt(v.s).size;
+  const cand = vis.filter(v => z >= TIER_ZOOM[v.tier][1]).sort((a, b) => prio(b) - prio(a));
   for (const v of cand) {
     if (labels >= 400) break;
     const text = shortName(v.s.n);
@@ -442,7 +470,7 @@ function drawStations() {
     placed.push([p.x + free[0], p.y + free[1], p.x + free[0] + w, p.y + free[1] + h]);
     labels++;
     const off = { right: [dx, 0], left: [-dx, 0], top: [0, -v.r - 2], bottom: [0, v.r + 2] }[free[2]];
-    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.inter && v.rapid ? ' major' : ''), interactive: false }).setLatLng(v.anchor).setContent(esc(text)));
+    labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.tier <= 2 ? ' major' : ''), interactive: false }).setLatLng(v.anchor).setContent(esc(text)));
   }
 }
 // "Wien Hütteldorf" → "Hütteldorf" on the map (full name stays in the info panel)

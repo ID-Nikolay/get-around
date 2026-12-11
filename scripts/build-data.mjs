@@ -118,6 +118,8 @@ function classify(t) {
   if (/^U\s?\d$/i.test(ref)) return { cat: 'ubahn', ref: ref.replace(/\s/g, '').toUpperCase() };
   if (/^CAT$/i.test(ref) || /city ?airport ?train/i.test(`${name} ${t.operator || ''}`)) return { cat: 'airport', ref: 'CAT' };
   if (route === 'subway') return { cat: 'ubahn', ref: ref || name };
+  // buses first: Wiener Lokalbahnen also runs bus lines (e.g. 450), which are buses, not the Badner Bahn
+  if (route === 'bus' || route === 'trolleybus') return { cat: 'bus', ref: ref || name };
   if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lokalbahn', ref: 'WLB' };
   if (route === 'light_rail') return { cat: 'lokalbahn', ref: ref || name };
   if (route === 'tram') return { cat: 'tram', ref: ref || name };
