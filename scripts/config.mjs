@@ -82,7 +82,13 @@ export const SYSTEMS = [
   { name: 'Stadtbus Krems',     cat: 'bus',  colour: '#b8860b' },
 ];
 // Regional transport associations: their network tag does not name a local system.
-export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO)$|integrovan|dopravn|regionalbus|ostbayern/i;
+// (Kärntner Linien is the brand of all Carinthian regional buses.)
+export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|reisen\b|shuttles?$/i;
+// Systems that come out under several names → one name
+export const SYSTEM_ALIASES = {
+  'Stadtbus Bruck/Mur': 'Stadtbus Bruck an der Mur', 'Stadtbus Koloman-Wallisch-Platz': 'Stadtbus Bruck an der Mur',
+  'Stadtbus Schirmitzbühel': 'Stadtbus Kapfenberg', 'Stadtbus Schüttdorf ÖBB-Postbus': 'Stadtbus Zell am See',
+};
 // Town systems named in the line's name.
 export const TOWN_SYSTEM = /^((?:Stadtbus|Citybus|City-Bus|Ortsbus|Stadtverkehr|Stadtlinie)\s+.+?)(?:\s+Linie)?\s+\S+\s*:/i;
 // Colours for regional lines (no local system).
@@ -106,7 +112,7 @@ export const PRE_CLOSURE = {
   date: '2026-09-06T00:00:00Z',
   bbox: [48.10, 16.15, 48.34, 16.60],                 // Vienna
   refs: ['S1', 'S2', 'S3', 'S4', 'S7', 'CAT'],         // these lines are always taken from that date
-  trams: ['18', '62'],                                 // trams changed for the closure (18 extended to Stadion, 62 to Quartier Belvedere)
+  trams: [],                                           // trams changed for the closure (none: the 18 to Stadion is permanent since 5 Sep 2026, the 62 is in PLANNED)
   stations: /wien mitte|rennweg|quartier belvedere/i,  // …and every other train that stopped on the Stammstrecke
 };
 
@@ -120,7 +126,7 @@ export const PLANNED = [
     // S80 Hütteldorf – Meidling closed from 4 Jul 2026 to the end of 2027; take the S80 from before that
     date: '2026-07-01T00:00:00Z',
     bbox: [48.10, 16.15, 48.34, 16.60],
-    refs: ['S80'],
+    refs: ['S80', '62'],   // tram 62: diverted to Quartier Belvedere from 7 Jul 2026 to end 2027 (Ringstraße works + closure)
     newStops: [
       { name: 'Wien Hietzinger Hauptstraße', between: ['Hütteldorf', 'Speising'], crossing: 'Hietzinger Hauptstraße', near: [48.1860, 16.2930] },
       { name: 'Wien Stranzenbergbrücke',     between: ['Speising', 'Meidling'],   crossing: 'Stranzenberg',           near: [48.1700, 16.3030] },

@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -48,7 +48,7 @@ node(r.r)(${bbox});
 out qt;`;
 PLANNED.forEach((p, i) => {
   queries[`planned${i}`] = `[out:json][timeout:900][maxsize:1073741824][date:"${p.date}"];
-rel(${p.bbox.join(',')})["type"="route"]["route"="train"]["ref"~"^(${p.refs.join('|')})$"]->.r;
+rel(${p.bbox.join(',')})["type"="route"]["route"~"^(train|tram)$"]["ref"~"^(${p.refs.join('|')})$"]->.r;
 .r out body;
 way(r.r)(${bbox});
 out geom qt;
@@ -169,7 +169,7 @@ function railLabel(ref, name) {
 
 function skipRoute(t) {
   // tourist, heritage and excursion trains (NÖVOG Erlebnisbahnen: Waldviertelbahn, Reblaus-Express, Wachaubahn, Schneebergbahn)
-  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie|waldviertelbahn|waldviertler schmalspur|reblaus|wachaubahn|schneebergbahn|hochschneeberg|schafberg|museum|salamander/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
+  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie|waldviertelbahn|waldviertler schmalspur|reblaus|wachaubahn|schneebergbahn|hochschneeberg|schafberg|museum|nostalgiebahn|histotram|lendcanal|salamander/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
   if (t.route === 'train' && /^(WVB|WSV|REB|WHB|SBB)$/i.test(norm(t.ref)) && /NÖVOG|NÖSBB/i.test(t.operator || '')) return true;
   // "Stammstrecke: Floridsdorf => Meidling" (ref S) is the trunk line as a whole, not a service: its S-Bahn lines are drawn
   if (/^S$/i.test(norm(t.ref)) && /^stammstrecke\b/i.test(norm(t.name))) return true;
@@ -198,7 +198,7 @@ function townOf(t) {
 function systemFor(cat, ref, t) {
   // a town system named in the line's name comes first ("Stadtbus Wiener Neustadt 1B" is not Vienna's 1B-style bus)
   const town = norm(t.name).replace(/\s*\([^)]*\)/g, '').match(TOWN_SYSTEM);   // without notes like "(Sommerfahrplan)"
-  let name = town ? norm(town[1]) : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;
+  let name = town ? norm(town[1]).replace(/\s+\d.*$/, '') : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;   // "Stadtbus Eisenstadt 1 Georg" → "Stadtbus Eisenstadt"
   // a town bus: short line number and both ends in the same town ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse")
   if (!name && cat === 'bus' && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(ref)) {
     const town = townOf(t);
@@ -207,6 +207,7 @@ function systemFor(cat, ref, t) {
   // the network tag names a local system unless it is (only) a regional transport association; "VOR;IDS JMK" is regional
   if (!name && t.network) name = t.network.split(';').map(norm).find(n => n && !REGIONAL_NETWORKS.test(n) && !/verkehrsverbund|verbund/i.test(n));
   if (!name) return { name: cat === 'bus' ? 'Regionalbus' : 'Regionale Straßenbahn', colour: REGIONAL_COLOURS[cat] };
+  name = SYSTEM_ALIASES[name] || name;
   const known = SYSTEMS.find(s => s.cat === cat && s.name.toLowerCase() === name.toLowerCase() && s.colour);
   if (known) return { name: known.name, colour: known.colour };
   let h = 0; for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
