@@ -117,7 +117,7 @@ export const EXTENSIONS = [
     from: 'Handelskai', to: 'Praterkai', toName: 'Wien Praterkai',
     bbox: [48.195, 16.378, 48.248, 16.448],          // Handelskai – Donauuferbahn – Praterkai
     newStops: [
-      { name: 'Wien Reichsbrücke', crossing: 'Reichsbrücke' },
+      { name: 'Wien Mexikoplatz',  crossing: 'Reichsbrücke' },  // at the Reichsbrücke, joined with U1 Vorgartenstraße
       { name: 'Wien Donaumarina',  nearStop: 'Donaumarina' },   // U2
       { name: 'Wien Praterkai',    nearStop: 'Praterkai' },     // S80
     ],
@@ -154,11 +154,13 @@ export const STATION_ALIASES = {
   'südtiroler platz-hauptbahnhof': 'hauptbahnhof',   // U1 Südtiroler Platz – Wien Hauptbahnhof
   'südtiroler platz - hauptbahnhof': 'hauptbahnhof',
   'südtiroler platz': 'hauptbahnhof',
+  'mexikoplatz': 'vorgartenstraße',                  // S45 Mexikoplatz (planned) – U1 Vorgartenstraße
 };
 
 // Display names for stations whose stops carry different names (key → name shown on the map, or { name, if: pattern one of the
 // station's stop names must match }).
 export const STATION_NAMES = {
+  'vorgartenstraße': { name: 'Mexikoplatz/Vorgartenstraße', if: /mexikoplatz/i },
   'mitte': 'Landstraße/Wien Mitte',
   'hauptbahnhof': { name: 'Wien Hauptbahnhof', if: /südtiroler|^wien hauptbahnhof$/i },   // only Vienna's, not other towns' "Hauptbahnhof" stops
 };
