@@ -1,6 +1,6 @@
 # Get Around
 
-An interactive map of the public transport network — trains, S-Bahn, U-Bahn, Lokalbahn, trams and buses — covering **Vienna, Lower Austria, Burgenland, Upper Austria and Styria**, later the rest of Austria.
+An interactive map of the public transport network — trains, S-Bahn, U-Bahn, Lokalbahn, trams and buses — covering **Vienna, Lower Austria, Burgenland, Upper Austria, Styria, Carinthia and Salzburg**, later Tyrol and Vorarlberg.
 
 ## What the map shows
 
