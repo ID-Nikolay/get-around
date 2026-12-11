@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T14:10:00.035Z",
+ "generated": "2026-12-11T15:13:48.424Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -11,6 +11,11 @@
    "id": "noe",
    "name": "Niederösterreich",
    "code": "AT-3"
+  },
+  {
+   "id": "bgld",
+   "name": "Burgenland",
+   "code": "AT-1"
   }
  ],
  "normalService": true,
@@ -19,11 +24,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 230760,
+   "bytes": 230930,
    "routes": 240,
    "skippedReplacement": 2,
    "segments": 505,
-   "stations": 985
+   "stations": 987
   },
   {
    "id": "bus-wien",
