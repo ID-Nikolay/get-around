@@ -500,6 +500,56 @@ function drawStations() {
     const off = { right: [dx, 0], left: [-dx, 0], top: [0, -v.r - 2], bottom: [0, v.r + 2] }[free[2]];
     labelGroup.addLayer(L.tooltip({ permanent: true, direction: free[2], offset: off, className: 'stn-label' + (v.tier <= 2 ? ' major' : v.inter ? '' : ' minor'), interactive: false }).setLatLng(v.anchor).setContent(esc(text)));
   }
+  drawLineTags(placed, z);
+}
+
+// ---------- line names along the lines ----------
+// Small line bullets (U6, S45, 49, 13A) on the strokes, so the network can be read without clicking: one per stretch of
+// line, at least ~300 px apart for the same line, never over a station name or another bullet. Trams from zoom 14,
+// buses from zoom 16; the combined intercity & regional network has no line names to show.
+const TAG_MINZOOM = { ubahn: 10, sbahn: 10, airport: 11, lokalbahn: 11, tram: 14, bus: 16 };
+function drawLineTags(placed, z) {
+  const b = map.getBounds(), size = map.getSize(), seen = new Map();   // line → points where it is already tagged
+  const cand = [];
+  for (const pack of packs.values()) for (const seg of pack.segments) {
+    const ls = [];
+    for (const [g, lis] of seg.s) { const grp = pack.groups[g];
+      if (!catVisible(grp.c) || grp.c === 'rail' || z < (TAG_MINZOOM[grp.c] ?? 99)) continue;
+      for (const li of lis) if (focusLine == null || li === focusLine) ls.push(li); }
+    if (!ls.length) continue;
+    if (!seg._bb) seg._bb = L.latLngBounds(seg.ll);
+    if (!b.intersects(seg._bb)) continue;
+    // the stroke's on-screen part and its length in pixels
+    const pts = []; for (const p of seg.ll) if (b.contains(p)) pts.push(map.latLngToContainerPoint(p));
+    if (pts.length < 2) continue;
+    let len = 0; for (let k = 1; k < pts.length; k++) len += pts[k].distanceTo(pts[k - 1]);
+    if (len < 120) continue;
+    const rank = Math.max(...ls.map(li => CAT_ORDER.indexOf(lines[li].c)));
+    cand.push({ pts, len, ls, rank });
+  }
+  cand.sort((a, c) => c.rank - a.rank || c.len - a.len);
+  let n = 0;
+  for (const c of cand) {
+    if (n >= 150) break;
+    // the point halfway along the on-screen stroke
+    let half = c.len / 2, at = c.pts[0];
+    for (let k = 1; k < c.pts.length; k++) { const d = c.pts[k].distanceTo(c.pts[k - 1]); if (half <= d) { at = c.pts[k - 1].add(c.pts[k].subtract(c.pts[k - 1]).multiplyBy(half / d)); break; } half -= d; }
+    if (at.x < 20 || at.y < 20 || at.x > size.x - 20 || at.y > size.y - 20) continue;
+    // one name per line (same number on several lines of a system → once), skip lines already tagged close by
+    const byName = new Map(); for (const li of c.ls) { const k = lines[li].c + lines[li].r; if (!byName.has(k)) byName.set(k, li); }
+    const show = [...byName.values()].filter(li => !(seen.get(li) || []).some(q => q.distanceTo(at) < 300))
+      .sort((x, y) => CAT_ORDER.indexOf(lines[y].c) - CAT_ORDER.indexOf(lines[x].c) || String(lines[x].r).localeCompare(String(lines[y].r), 'de', { numeric: true }));
+    if (!show.length) continue;
+    const list = show.slice(0, 4);
+    const w = list.reduce((t, li) => t + Math.max(22, String(lines[li].r).length * 7 + 8) + 2, 0) + (show.length > 4 ? 18 : 0), h = 16;
+    const r = [at.x - w / 2, at.y - h / 2, at.x + w / 2, at.y + h / 2];
+    if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;
+    placed.push(r); n++;
+    for (const li of list) { if (!seen.has(li)) seen.set(li, []); seen.get(li).push(at); }
+    const html = list.map(li => { const l = lines[li], fg = isLight(l.col) ? '#10223a' : '#fff';
+      return `<span class="line-tag ${esc(l.c)}" style="background:${esc(l.col)};color:${fg}">${esc(l.r)}</span>`; }).join('') + (show.length > 4 ? `<span class="line-tag more">+${show.length - 4}</span>` : '');
+    labelGroup.addLayer(L.marker(map.containerPointToLatLng(at), { icon: L.divIcon({ className: 'line-tags', html, iconSize: [w, h], iconAnchor: [w / 2, h / 2] }), interactive: false, keyboard: false }));
+  }
 }
 // "Wien Hütteldorf" → "Hütteldorf" on the map (full name stays in the info panel)
 const shortName = n => n.replace(/^Wien\s+(?=\S)/, '').replace(/\s+(Bahnhof|Bf\.?)$/, '');

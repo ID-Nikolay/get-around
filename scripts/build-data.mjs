@@ -40,7 +40,7 @@ out geom qt;
 node(r.r)(${bbox});
 out qt;`;
 queries.preClosure = `[out:json][timeout:900][maxsize:1073741824][date:"${PRE_CLOSURE.date}"];
-rel(${PRE_CLOSURE.bbox.join(',')})["type"="route"]["route"="train"]->.r;
+rel(${PRE_CLOSURE.bbox.join(',')})["type"="route"]["route"~"^(train|tram)$"]->.r;
 .r out body;
 way(r.r)(${bbox});
 out geom qt;
@@ -147,7 +147,8 @@ function classify(t) {
 function railLabel(ref, name) {
   const parts = ref.split(';').map(norm).filter(Boolean);
   let label = parts.find(p => /^[A-ZÖ]/i.test(p)) || '';
-  if (!label) { const pm = name.match(/^(RJX|RJ|ICE|IC|EC|EN|NJ|CJX|REX|R|WB|D)\b\s*(\d+)?/); label = pm ? pm[0] : (name || parts[0] || 'Zug'); }
+  // no product in the ref: take it from the name; otherwise it is a regional train ("131 St. Valentin - Kleinreifling" → R)
+  if (!label) { const pm = name.match(/^(RJX|RJ|ICE|IC|EC|EN|NJ|CJX|REX|R|WB|D)\b\s*(\d+)?/); label = pm ? pm[0] : 'R'; }
   const m = label.match(/^([A-ZÖ]{1,4})\s*(\d+)/i);
   if (m) label = m[2].length >= 3 ? m[1] : `${m[1]} ${m[2]}`;
   if (/^westbahn$/i.test(label)) label = 'WB';
@@ -155,7 +156,11 @@ function railLabel(ref, name) {
 }
 
 function skipRoute(t) {
-  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
+  // tourist, heritage and excursion trains (NÖVOG Erlebnisbahnen: Waldviertelbahn, Reblaus-Express, Wachaubahn, Schneebergbahn)
+  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie|waldviertelbahn|waldviertler schmalspur|reblaus|wachaubahn|schneebergbahn|salamander/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
+  if (t.route === 'train' && /^(WVB|WSV|REB|WHB|SBB)$/i.test(norm(t.ref)) && /NÖVOG|NÖSBB/i.test(t.operator || '')) return true;
+  // "Stammstrecke: Floridsdorf => Meidling" (ref S) is the trunk line as a whole, not a service: its S-Bahn lines are drawn
+  if (/^S$/i.test(norm(t.ref)) && /^stammstrecke\b/i.test(norm(t.name))) return true;
   if (t['disused:route'] || t.disused === 'yes' || t.abandoned === 'yes') return true;
   const ref = norm(t.ref), name = norm(t.name);
   if (NORMAL_SERVICE.skipRefs.some(r => r.toLowerCase() === ref.toLowerCase())) return true;
@@ -437,12 +442,12 @@ function buildPack(json, keepRel) {
 function swapIn(cur, pick, oNodes, oWays) {
   const refKey = t => { const c = classify(t); return `${c.cat}|${t.network || ''}|${c.ref}`; };
   const ids = new Set(pick.map(r => r.id));
-  const keys = new Set(pick.filter(r => ['sbahn', 'airport'].includes(classify(r.tags || {}).cat)).map(r => refKey(r.tags)));
+  const keys = new Set(pick.filter(r => ['sbahn', 'airport', 'tram'].includes(classify(r.tags || {}).cat)).map(r => refKey(r.tags)));
   const cNodes = new Map(), cWays = new Map();
   const out = [];
   let dropped = 0;
   for (const e of cur.elements) {
-    if (e.type === 'relation' && (ids.has(e.id) || (['sbahn', 'airport'].includes(classify(e.tags || {}).cat) && keys.has(refKey(e.tags || {}))))) { dropped++; continue; }
+    if (e.type === 'relation' && (ids.has(e.id) || (['sbahn', 'airport', 'tram'].includes(classify(e.tags || {}).cat) && keys.has(refKey(e.tags || {}))))) { dropped++; continue; }
     if (e.type === 'node') cNodes.set(e.id, e);
     if (e.type === 'way') cWays.set(e.id, e);
     out.push(e);
@@ -472,6 +477,7 @@ function restorePreClosure(cur, old) {
     const t = r.tags || {}; if (skipRoute(t)) return false;
     const { cat, ref } = classify(t);
     if ((cat === 'sbahn' || cat === 'airport') && PRE_CLOSURE.refs.includes(ref)) return true;
+    if (cat === 'tram') return PRE_CLOSURE.trams.includes(ref);   // trams: only the listed lines (not every tram near the Stammstrecke)
     return r.members.some(m => m.type === 'node' && /^(stop|platform)/.test(m.role) && PRE_CLOSURE.stations.test(oNodes.get(m.ref)?.tags?.name || ''));
   });
   const { json, dropped } = swapIn(cur, pick, oNodes, oWays);

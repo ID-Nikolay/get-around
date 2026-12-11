@@ -87,6 +87,7 @@ export const PRE_CLOSURE = {
   date: '2026-09-06T00:00:00Z',
   bbox: [48.10, 16.15, 48.34, 16.60],                 // Vienna
   refs: ['S1', 'S2', 'S3', 'S4', 'S7', 'CAT'],         // these lines are always taken from that date
+  trams: ['18', '62'],                                 // trams changed for the closure (18 extended to Stadion, 62 to Quartier Belvedere)
   stations: /wien mitte|rennweg|quartier belvedere/i,  // …and every other train that stopped on the Stammstrecke
 };
 
