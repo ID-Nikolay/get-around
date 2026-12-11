@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T11:14:03.230Z",
+ "generated": "2026-12-11T12:07:00.949Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,17 +19,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 230766,
+   "bytes": 230675,
    "routes": 240,
    "skippedReplacement": 2,
    "segments": 505,
-   "stations": 986
+   "stations": 985
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 468476,
+   "bytes": 468453,
    "routes": 1063,
    "skippedReplacement": 4,
    "segments": 1633,
@@ -39,10 +39,10 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1542786,
+   "bytes": 1541994,
    "routes": 4818,
    "skippedReplacement": 1,
-   "segments": 5023,
+   "segments": 5016,
    "stations": 7812
   }
  ],
@@ -58,7 +58,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 911,
+ "lines": 910,
  "categories": {
   "bus": {
    "label": "Bus",
