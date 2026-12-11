@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-10T22:20:28.610Z",
+ "generated": "2026-12-11T09:34:55.605Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,38 +19,46 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 229720,
+   "bytes": 230766,
    "routes": 240,
    "skippedReplacement": 2,
-   "segments": 494,
-   "stations": 983
+   "segments": 505,
+   "stations": 986
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 792934,
+   "bytes": 468682,
    "routes": 1063,
    "skippedReplacement": 4,
-   "segments": 4170,
+   "segments": 1633,
    "stations": 2866
   },
   {
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 2400477,
+   "bytes": 1543494,
    "routes": 4818,
    "skippedReplacement": 1,
-   "segments": 10578,
+   "segments": 5018,
    "stations": 7812
+  }
+ ],
+ "planned": [
+  {
+   "name": "Attraktivierung Verbindungsbahn (ÖBB, finished 2036)",
+   "date": "2026-07-01T00:00:00Z",
+   "routes": 2,
+   "newStops": 4
   }
  ],
  "preClosure": {
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 835,
+ "lines": 858,
  "categories": {
   "bus": {
    "label": "Bus",
