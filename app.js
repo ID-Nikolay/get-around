@@ -72,15 +72,34 @@ async function loadPack(id) {
   return pack;
 }
 
-// stations from several packs: same name key within 600 m → one station
+// stations from several packs: same name key within 600 m → one station.
+// Also one station: stops within 300 m where one name is the start of the other — the bus hub "Krems Bahnhof" (key "krems")
+// and the train station "Krems an der Donau"; the name of the station with the more important lines is kept.
 const stationsByKey = new Map();
-function near(a, b) { const k = Math.PI / 180, x = (b.o - a.o) * k * Math.cos(a.a * k), y = (b.a - a.a) * k; return Math.hypot(x, y) * 6371000 < 600; }
+const distM = (a, b) => { const k = Math.PI / 180, x = (b.o - a.o) * k * Math.cos(a.a * k), y = (b.a - a.a) * k; return Math.hypot(x, y) * 6371000; };
+function near(a, b) { return distM(a, b) < 600; }
+const stnGrid = new Map(), SG = 0.005;   // ~500 m cells
+const gridKey = (a, o) => Math.floor(a / SG) + ',' + Math.floor(o / SG);
+// b is a (the same place) with a place qualifier or a station word added: "krems" → "krems an der donau", "gmünd" → "gmünd nö",
+// "flughafen wien" → "flughafen wien busterminal" — but not "krems" → "krems dreifaltigkeitsplatz" (another stop)
+const SAME_PLACE = /^(?=\S)(?:(?:an der|an dem|am|bei|in der|im|ob der) \S+)?\s*(?:nö|noe)?\s*(?:\S*növog\S*|bahnhof\S*|busbahnhof|bf|bus|busterminal|terminal|vorplatz|\/?p\+r)?$/;
+const prefixOf = (a, b) => a !== b && b.startsWith(a + ' ') && SAME_PLACE.test(b.slice(a.length + 1));
+const stnRank = s => Math.max(0, ...s.l.map(li => CAT_ORDER.indexOf(lines[li]?.c)));
 function mergeStations(pack) {
   for (const s of pack.stations) {
     const list = stationsByKey.get(s.k) || []; stationsByKey.set(s.k, list);
-    const hit = list.find(t => near(t, s));
+    let hit = list.find(t => near(t, s));
+    if (!hit) {
+      const gi = Math.floor(s.a / SG), gj = Math.floor(s.o / SG);
+      for (let di = -1; di <= 1 && !hit; di++) for (let dj = -1; dj <= 1 && !hit; dj++)
+        hit = (stnGrid.get((gi + di) + ',' + (gj + dj)) || []).find(t => (prefixOf(t.k, s.k) || prefixOf(s.k, t.k)) && distM(t, s) < 300);
+      if (hit && stnRank(s) > stnRank(hit)) hit.n = s.n;
+    }
     if (hit) { s.l.forEach(l => { if (!hit.l.includes(l)) hit.l.push(l); }); }
-    else { const t = { n: s.n, k: s.k, a: s.a, o: s.o, l: s.l.slice() }; list.push(t); stations.push(t); }
+    else {
+      const t = { n: s.n, k: s.k, a: s.a, o: s.o, l: s.l.slice() }; list.push(t); stations.push(t);
+      const g = gridKey(t.a, t.o); if (!stnGrid.has(g)) stnGrid.set(g, []); stnGrid.get(g).push(t);
+    }
   }
 }
 
