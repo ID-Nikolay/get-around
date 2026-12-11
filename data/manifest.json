@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T13:10:35.613Z",
+ "generated": "2026-12-11T14:10:00.035Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,11 +19,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 230828,
+   "bytes": 230760,
    "routes": 240,
    "skippedReplacement": 2,
    "segments": 505,
-   "stations": 986
+   "stations": 985
   },
   {
    "id": "bus-wien",
@@ -39,10 +39,10 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1541994,
+   "bytes": 1542184,
    "routes": 4818,
    "skippedReplacement": 1,
-   "segments": 5016,
+   "segments": 5020,
    "stations": 7812
   }
  ],
@@ -59,7 +59,7 @@
    "name": "Attraktivierung der S45 (ÖBB, 2030s)",
    "km": 6.1,
    "stops": [
-    "Wien Reichsbrücke",
+    "Wien Mexikoplatz",
     "Wien Donaumarina",
     "Wien Praterkai"
    ]
