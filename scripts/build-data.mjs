@@ -169,7 +169,7 @@ function railLabel(ref, name) {
 
 function skipRoute(t) {
   // tourist, heritage and excursion trains (NÖVOG Erlebnisbahnen: Waldviertelbahn, Reblaus-Express, Wachaubahn, Schneebergbahn)
-  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie|waldviertelbahn|waldviertler schmalspur|reblaus|wachaubahn|schneebergbahn|salamander/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
+  if (t.tourism === 'yes' || /liliputbahn|donauparkbahn|parkbahn|museumsbahn|nostalgie|waldviertelbahn|waldviertler schmalspur|reblaus|wachaubahn|schneebergbahn|hochschneeberg|schafberg|museum|salamander/i.test(`${t.name || ''} ${t.ref || ''}`)) return true;
   if (t.route === 'train' && /^(WVB|WSV|REB|WHB|SBB)$/i.test(norm(t.ref)) && /NÖVOG|NÖSBB/i.test(t.operator || '')) return true;
   // "Stammstrecke: Floridsdorf => Meidling" (ref S) is the trunk line as a whole, not a service: its S-Bahn lines are drawn
   if (/^S$/i.test(norm(t.ref)) && /^stammstrecke\b/i.test(norm(t.name))) return true;
@@ -197,7 +197,7 @@ function townOf(t) {
 // The local transport system a bus or tram line belongs to, with its colour (see SYSTEMS in config.mjs).
 function systemFor(cat, ref, t) {
   // a town system named in the line's name comes first ("Stadtbus Wiener Neustadt 1B" is not Vienna's 1B-style bus)
-  const town = norm(t.name).match(TOWN_SYSTEM);
+  const town = norm(t.name).replace(/\s*\([^)]*\)/g, '').match(TOWN_SYSTEM);   // without notes like "(Sommerfahrplan)"
   let name = town ? norm(town[1]) : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;
   // a town bus: short line number and both ends in the same town ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse")
   if (!name && cat === 'bus' && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(ref)) {

@@ -65,9 +65,11 @@ export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
   { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t))) || /^Nachtbus\b/i.test(t.name || '') },
   { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
-  { name: 'Linz AG Linien',     cat: 'tram', colour: '#c8102e', match: t => /linz ag/i.test(op(t)) },
-  { name: 'Linz AG Linien',     cat: 'bus',  colour: '#7a1f5c', match: t => /linz ag/i.test(op(t)) },   // buses and trolleybuses
-  { name: 'Graz Linien',        cat: 'tram', colour: '#3f8f29', match: t => /graz linien|holding graz/i.test(op(t)) },
+  { name: 'Linz AG Linien',     cat: 'tram', colour: '#c8102e', match: t => /linz ag|linz linien/i.test(op(t)) },
+  { name: 'Linz AG Linien',     cat: 'bus',  colour: '#7a1f5c', match: t => /linz ag|linz linien/i.test(op(t)) },   // buses and trolleybuses
+  // Graz trams: by operator, or by their end stops (some have no operator in OpenStreetMap)
+  { name: 'Graz Linien',        cat: 'tram', colour: '#3f8f29', match: t => /graz linien|holding graz/i.test(op(t)) || /mariatrost|andritz|puntigam|liebenau|eggenberg|reininghaus|krenngasse|st\.? ?leonhard|wetzelsdorf|smart city|peter-tunner|zentralfriedhof graz/i.test(t.name || '') },
+  { name: 'Traunseetram',       cat: 'tram', colour: '#00838f', match: t => /stern & hafferl|traunsee|gmunden/i.test(`${t.name || ''} ${op(t)}`) },
   { name: 'Graz Linien',        cat: 'bus',  colour: '#00696b', match: t => /graz linien|holding graz/i.test(op(t)) },
   { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
   { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b', match: t => /neustädter stadtwerke|wnsks/i.test(op(t)) },
@@ -76,7 +78,7 @@ export const SYSTEMS = [
   { name: 'Stadtbus Krems',     cat: 'bus',  colour: '#b8860b' },
 ];
 // Regional transport associations: their network tag does not name a local system.
-export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK)$|integrovan|dopravn/i;
+export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO)$|integrovan|dopravn|regionalbus|ostbayern/i;
 // Town systems named in the line's name.
 export const TOWN_SYSTEM = /^((?:Stadtbus|Citybus|City-Bus|Ortsbus|Stadtverkehr|Stadtlinie)\s+.+?)(?:\s+Linie)?\s+\S+\s*:/i;
 // Colours for regional lines (no local system).
