@@ -37,19 +37,28 @@ export const UBAHN_COLOURS = {
 // instead of each line's own colour from OpenStreetMap. A line's system is found in this order:
 //   1. a town system named in the line's name — "Stadtbus Mödling Linie 1: …", "Citybus Baden C: …" → "Stadtbus Mödling", "Citybus Baden"
 //   2. the first entry of SYSTEMS whose `match` fits the line's OSM tags
-//   3. the line's `network` tag, unless it is a regional transport association (REGIONAL_NETWORKS), e.g. "Graz Linien"
-//   4. otherwise: regional buses / trams of that state (one colour each)
+//   3. a town bus: short line number (3, 5A, 11) and both ends in the same town — "Wiener Neustadt Hauptbahnhof => Wiener Neustadt
+//      Zehnergasse" → "Stadtbus Wiener Neustadt" (not for Wien: Vienna's own buses are Wiener Linien, the rest are regional)
+//   4. the line's `network` tag, unless it is a regional transport association (REGIONAL_NETWORKS), e.g. "Graz Linien"
+//   5. otherwise: regional buses / trams of that state (one colour each)
 // Systems without a colour here get one from SYSTEM_PALETTE, always the same one for the same name.
 // When adding a state: add its city systems (Graz Linien, Linz AG Linien, IVB, Salzburg O-Bus …) here if they need a fixed colour.
 const op = t => `${t.operator || ''} ${t.network || ''}`;
+// The town both ends of a line are in ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse" → "Wiener Neustadt"), or ''.
+export function endsTown(t) {
+  const sp = v => String(v || '').trim().replace(/\s+/g, ' ').split(' ');
+  const a = sp(t.from), b = sp(t.to);
+  let k = 0; while (k < a.length - 1 && k < b.length - 1 && a[k] === b[k]) k++;
+  return a.slice(0, k).join(' ');
+}
 export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
-  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || /^\d{1,3}[AB]$/.test(ref) || /^Nachtbus\b/i.test(t.name || '') },
+  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t))) || /^Nachtbus\b/i.test(t.name || '') },
   { name: 'Fernbus',            cat: 'bus',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
   { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
+  { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b', match: t => /neustädter stadtwerke|wnsks/i.test(op(t)) },
   { name: 'Stadtbus Mödling',   cat: 'bus',  colour: '#7b3f98' },
   { name: 'Citybus Baden',      cat: 'bus',  colour: '#00897b' },
-  { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b' },
   { name: 'Stadtbus Krems',     cat: 'bus',  colour: '#b8860b' },
 ];
 // Regional transport associations: their network tag does not name a local system.
