@@ -1,14 +1,15 @@
 // Get Around — build configuration
-// Add more Austrian states here later (AT-1 Burgenland, AT-2 Kärnten, AT-4 Oberösterreich,
+// Add more Austrian states here later (AT-2 Kärnten, AT-4 Oberösterreich,
 // AT-5 Salzburg, AT-6 Steiermark, AT-7 Tirol, AT-8 Vorarlberg).
 export const STATES = [
   { code: 'AT-9', id: 'wien', name: 'Wien' },
   { code: 'AT-3', id: 'noe',  name: 'Niederösterreich' },
+  { code: 'AT-1', id: 'bgld', name: 'Burgenland' },
 ];
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
 // routes that leave the covered states (e.g. Railjets to Munich or Budapest).
-export const BBOX = [47.40, 14.40, 49.05, 17.20];
+export const BBOX = [46.80, 14.40, 49.05, 17.20];   // south to Jennersdorf (Burgenland)
 
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
