@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T12:07:00.949Z",
+ "generated": "2026-12-11T13:10:35.613Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -19,17 +19,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 230675,
+   "bytes": 230828,
    "routes": 240,
    "skippedReplacement": 2,
    "segments": 505,
-   "stations": 985
+   "stations": 986
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 468453,
+   "bytes": 468436,
    "routes": 1063,
    "skippedReplacement": 4,
    "segments": 1633,
@@ -52,6 +52,17 @@
    "date": "2026-07-01T00:00:00Z",
    "routes": 2,
    "newStops": 4
+  }
+ ],
+ "extensions": [
+  {
+   "name": "Attraktivierung der S45 (ÖBB, 2030s)",
+   "km": 6.1,
+   "stops": [
+    "Wien Reichsbrücke",
+    "Wien Donaumarina",
+    "Wien Praterkai"
+   ]
   }
  ],
  "preClosure": {
