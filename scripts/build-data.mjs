@@ -28,16 +28,17 @@ const RAW = path.join(ROOT, '.cache');
 // ---------- Overpass ----------
 const bbox = BBOX.join(',');
 const areaOf = codes => `area["ISO3166-2"~"^(${codes.join('|')})$"]["admin_level"="4"]->.a;`;
-const queries = {
-  rail: `[out:json][timeout:900][maxsize:1073741824];
-${areaOf(STATES.map(s => s.code))}
+// Rail is downloaded state by state: smaller requests get through when the public servers are busy,
+// and a state that still fails falls back to its own last download.
+const queries = {};
+for (const s of STATES) queries[`rail-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
+${areaOf([s.code])}
 rel(area.a)["type"="route"]["route"~"^(train|subway|light_rail|tram)$"]->.r;
 .r out body;
 way(r.r)(${bbox});
 out geom qt;
 node(r.r)(${bbox});
-out qt;`,
-};
+out qt;`;
 queries.preClosure = `[out:json][timeout:900][maxsize:1073741824][date:"${PRE_CLOSURE.date}"];
 rel(${PRE_CLOSURE.bbox.join(',')})["type"="route"]["route"="train"]->.r;
 .r out body;
@@ -642,7 +643,26 @@ function applyExtension(cur, data, x) {
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', states: STATES.map(({ id, name, code }) => ({ id, name, code })), normalService: true, packs: [] };
 fs.mkdirSync(OUT, { recursive: true });
 
-let railJson = await overpass('rail', queries.rail);
+// rail: one download per state, merged (routes crossing a state border come in twice: kept once)
+let railJson;
+{
+  const seen = new Set(), elements = []; let missing = [];
+  const add = j => { for (const e of j.elements) { const k = e.type + '/' + e.id; if (!seen.has(k)) { seen.add(k); elements.push(e); } } };
+  for (const [i, s] of STATES.entries()) {
+    if (FROM && !fs.existsSync(path.join(FROM, `rail-${s.id}.json`))) { missing.push(s); continue; }
+    if (!FROM && i) await sleep(30000);
+    try { add(await overpass(`rail-${s.id}`, queries[`rail-${s.id}`])); }
+    catch (e) { console.warn(`::warning::Rail data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}).`); missing.push(s); }
+  }
+  // states without their own download: use the older all-states download (before rail was split by state), if there is one
+  const legacy = FROM ? path.join(FROM, 'rail.json') : path.join(RAW, 'rail.json');
+  if (missing.length && fs.existsSync(legacy)) {
+    console.warn(`::warning::Using the older combined rail download for ${missing.map(s => s.name).join(', ')}.`);
+    add(JSON.parse(fs.readFileSync(legacy, 'utf8')));
+  }
+  if (!elements.length) throw new Error('no rail data');
+  railJson = { elements };
+}
 let restored = 0;
 if (!FROM || fs.existsSync(path.join(FROM, 'preClosure.json'))) {
   if (!FROM) await sleep(45000);
