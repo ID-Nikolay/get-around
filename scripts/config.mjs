@@ -45,7 +45,7 @@ const op = t => `${t.operator || ''} ${t.network || ''}`;
 export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
   { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || /^\d{1,3}[AB]$/.test(ref) || /^Nachtbus\b/i.test(t.name || '') },
-  { name: 'Fernbus',            cat: 'bus',  colour: '#5b8f22', match: t => /flixbus|regiojet|student agency|air ?liner|airport shuttle/i.test(`${t.name || ''} ${op(t)}`) },
+  { name: 'Fernbus',            cat: 'bus',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
   { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
   { name: 'Stadtbus Mödling',   cat: 'bus',  colour: '#7b3f98' },
   { name: 'Citybus Baden',      cat: 'bus',  colour: '#00897b' },
@@ -53,7 +53,7 @@ export const SYSTEMS = [
   { name: 'Stadtbus Krems',     cat: 'bus',  colour: '#b8860b' },
 ];
 // Regional transport associations: their network tag does not name a local system.
-export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK)$/i;
+export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK)$|integrovan|dopravn/i;
 // Town systems named in the line's name.
 export const TOWN_SYSTEM = /^((?:Stadtbus|Citybus|City-Bus|Ortsbus|Stadtverkehr|Stadtlinie)\s+.+?)(?:\s+Linie)?\s+\S+\s*:/i;
 // Colours for regional lines (no local system).
