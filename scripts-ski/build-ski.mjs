@@ -37,7 +37,11 @@ async function download(s) {
   const seen = new Set(), elements = [];
   for (const [k, bb] of PARTS[s.id].entries()) {
     if (k && !FROM) await sleep(20000);
-    const j = await overpass(`ski-${s.id}-${k + 1}`, query(s, bb), true);
+    // a part downloaded in the last 7 days is reused (saves asking the busy servers again for what we already have)
+    const saved = path.join(RAW, `ski-${s.id}-${k + 1}.json`);
+    const fresh = !FROM && fs.existsSync(saved) && Date.now() - fs.statSync(saved).mtimeMs < 7 * 864e5 && process.env.FRESH !== '1';
+    const j = fresh ? JSON.parse(fs.readFileSync(saved, 'utf8')) : await overpass(`ski-${s.id}-${k + 1}`, query(s, bb), true);
+    if (fresh) console.log(`[ski-${s.id}-${k + 1}] using the download from ${new Date(fs.statSync(saved).mtimeMs).toISOString().slice(0, 10)}`);
     for (const e of j.elements) if (!seen.has(e.type + e.id)) { seen.add(e.type + e.id); elements.push(e); }
   }
   if (!elements.length) throw new Error('empty result');
