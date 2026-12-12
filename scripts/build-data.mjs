@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -459,10 +459,11 @@ function buildPack(json, keepRel) {
     if (fix && [...c.names.keys()].some(n => fix.if.test(n))) return fix.name;
     return [...c.names.entries()].sort((a, b) => b[1] - a[1])[0][0];
   };
+  const posOf = c => { const f = STATION_POS[c.k]; return f && [...c.names.keys()].some(n => f.if.test(n)) ? f.at : [c.lat, c.lon]; };
   const stations = clusters.map(c => ({
     n: displayName(c),
     k: c.k,
-    a: +c.lat.toFixed(5), o: +c.lon.toFixed(5),
+    a: +posOf(c)[0].toFixed(5), o: +posOf(c)[1].toFixed(5),
     l: [...c.lines].sort((a, b) => a - b),
   }));
 
@@ -757,6 +758,7 @@ function applyReroutes(cur, data) {
     const re = new RegExp(`^(Wien )?${st.name}\\b`, 'i');
     const cand = nodes.filter(n => re.test(n.tags.name) && isStation(n) && distM(ll(n), st.at) < 400)
       .sort((a, b) => (b.tags.subway === 'yes') - (a.tags.subway === 'yes') || distM(ll(a), st.at) - distM(ll(b), st.at));
+    if (st.fixed) return st.at;
     const p = cand[0] ? ll(cand[0]) : st.at;
     const g = graphNear(p, 150).sort((a, b) => distM(pos.get(a), p) - distM(pos.get(b), p))[0];   // on the track if there is one close by
     return g != null ? pos.get(g) : p;

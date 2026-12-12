@@ -182,7 +182,8 @@ export const EXTENSIONS = [
 // Planned new routes of U-Bahn lines (new tunnels): each line is drawn from its stops in order, along the shortest
 // U-Bahn track between them — tunnels in use or mapped as under construction in OpenStreetMap; where none is mapped, a straight
 // line. `keep`: keep the line's current route from its first stop up to this stop, then continue with `stops`.
-// A stop is the station of that name near `at` (existing or under construction in OpenStreetMap), or a new stop at `at`.
+// A stop is the station of that name near `at` (existing or under construction in OpenStreetMap), or a new stop at `at`;
+// `fixed`: always exactly at `at`.
 export const REROUTES = [
   {
     name: 'U2xU5 (Wiener Linien): 1st stage 2030, 2nd stage to Wienerberg',
@@ -191,11 +192,11 @@ export const REROUTES = [
       { name: 'Rathaus',                  at: [48.2100, 16.3552] },
       { name: 'Neubaugasse',              at: [48.1992, 16.3526] },   // U3
       { name: 'Pilgramgasse',             at: [48.1921, 16.3543] },   // U4
-      { name: 'Reinprechtsdorfer Straße', at: [48.1866, 16.3527] },
+      { name: 'Reinprechtsdorfer Straße', at: [48.18555, 16.35351], fixed: true },   // Siebenbrunnenplatz; with trams at Arbeitergasse
       { name: 'Matzleinsdorfer Platz',    at: [48.1806, 16.3585] },   // S-Bahn
       // 2nd stage (#17): on to Wienerberg
-      { name: 'Gußriegelstraße',          at: [48.1738, 16.3560] },   // tram 1
-      { name: 'Wienerberg',               at: [48.1683, 16.3508] },   // Wienerberg City, tram O
+      { name: 'Gußriegelstraße',          at: [48.17234, 16.35897], fixed: true },
+      { name: 'Wienerberg City',          at: [48.16821, 16.34596], fixed: true },   // one hub with the Wienerberg City buses
     ],
   },
   {
@@ -206,9 +207,9 @@ export const REROUTES = [
       { name: 'Museumsquartier', at: [48.2027, 16.3612] },
       { name: 'Volkstheater',    at: [48.2052, 16.3580] },
       { name: 'Rathaus',         at: [48.2100, 16.3552] },
-      { name: 'Frankhplatz',     at: [48.2150, 16.3545] },
+      { name: 'Frankhplatz',     at: [48.21500, 16.35528], fixed: true },   // with trams at Landesgerichtsstraße
       // 2nd stage (#16): on to Hernals
-      { name: 'Arne-Karlsson-Park', at: [48.2198, 16.3530] },        // trams 5, 33, 37, 38, 40–42
+      { name: 'Arne-Karlsson-Park', at: [48.2211, 16.3529], fixed: true },   // with trams at Spitalgasse
       { name: 'Michelbeuern-AKH',   at: [48.2210, 16.3439] },        // U6
       { name: 'Elterleinplatz',     at: [48.2190, 16.3345] },        // trams 43, 9
       { name: 'Hernals',            at: [48.2212, 16.3225] },        // S45
@@ -251,6 +252,10 @@ export const STATION_ALIASES = {
   'südtiroler platz - hauptbahnhof': 'hauptbahnhof',
   'südtiroler platz': 'hauptbahnhof',
   'mexikoplatz': 'vorgartenstraße',                  // S45 Mexikoplatz (planned) – U1 Vorgartenstraße
+  // planned U2/U5 stations joined with the tram/bus stops next to them
+  'frankhplatz': 'landesgerichtsstraße',
+  'arne-karlsson-park': 'spitalgasse',
+  'reinprechtsdorfer straße': 'reinprechtsdorfer straße/arbeitergasse',
 };
 
 // Display names for stations whose stops carry different names (key → name shown on the map, or { name, if: pattern one of the
@@ -259,4 +264,13 @@ export const STATION_NAMES = {
   'vorgartenstraße': { name: 'Mexikoplatz/Vorgartenstraße', if: /mexikoplatz/i },
   'mitte': 'Landstraße/Wien Mitte',
   'hauptbahnhof': { name: 'Wien Hauptbahnhof', if: /südtiroler|^wien hauptbahnhof$/i },   // only Vienna's, not other towns' "Hauptbahnhof" stops
+  'landesgerichtsstraße': { name: 'Frankhplatz/Landesgerichtsstraße', if: /^frankhplatz$/i },
+  'spitalgasse': { name: 'Arne-Karlsson-Park/Spitalgasse', if: /^arne-karlsson-park$/i },
+  'reinprechtsdorfer straße/arbeitergasse': { name: 'Reinprechtsdorfer Straße/Arbeitergasse', if: /^reinprechtsdorfer straße$/i },
+};
+// Where a joined station's dot goes (at the U-Bahn station, not between it and the tram stops); `if` as above.
+export const STATION_POS = {
+  'landesgerichtsstraße': { at: [48.21500, 16.35528], if: /^frankhplatz$/i },
+  'spitalgasse': { at: [48.2211, 16.3529], if: /^arne-karlsson-park$/i },
+  'reinprechtsdorfer straße/arbeitergasse': { at: [48.18555, 16.35351], if: /^reinprechtsdorfer straße$/i },
 };
