@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// Get Around — ski lifts and slopes from OpenStreetMap, one file per state (data/ski/<id>.json).
+// Runs in its own workflow (.github/workflows/build-ski.yml), separate from the transit build.
+//   node scripts-ski/build-ski.mjs            download from Overpass (falls back to the last download per state)
+//   node scripts-ski/build-ski.mjs --from DIR use saved Overpass answers <DIR>/ski-<id>.json (tests)
+import fs from 'node:fs';
+import path from 'node:path';
+import { STATES, OVERPASS_ENDPOINTS } from '../scripts/config.mjs';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const OUT = path.join(ROOT, 'data', 'ski');
+const RAW = path.join(ROOT, '.cache-ski');
+const FROM = process.argv.includes('--from') ? process.argv[process.argv.indexOf('--from') + 1] : null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// lift types (aerialway=*) and slope difficulties (piste:difficulty=*) that are drawn
+const LIFTS = ['cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet', 'funicular'];
+const DIFF = { novice: 0, easy: 1, intermediate: 2, advanced: 3, expert: 4, freeride: 5, extreme: 5 };
+
+const query = s => `[out:json][timeout:900][maxsize:1073741824];
+area["ISO3166-2"="${s.code}"]["admin_level"="4"]->.a;
+(
+  way["aerialway"~"^(${LIFTS.join('|')})$"](area.a);
+  way["piste:type"="downhill"](area.a);
+  way["railway"="funicular"](area.a);
+);
+out geom qt;`;
+
+async function overpass(name, q) {
+  if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    for (const url of OVERPASS_ENDPOINTS) {
+      try {
+        console.log(`[${name}] querying ${url} …`);
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'get-around-map/1.0 ski (GitHub Actions)' }, body: 'data=' + encodeURIComponent(q) });
+        const txt = await res.text();
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
+        const json = JSON.parse(txt);
+        if (json.remark && /error/i.test(json.remark)) throw new Error(json.remark);
+        fs.mkdirSync(RAW, { recursive: true }); fs.writeFileSync(path.join(RAW, `${name}.json`), txt);
+        console.log(`[${name}] ${(txt.length / 1e6).toFixed(1)} MB, ${json.elements.length} elements`);
+        return json;
+      } catch (e) { lastErr = e; console.warn(`[${name}] ${url} failed: ${e.message.slice(0, 160)}`); }
+    }
+    await sleep(60000 * (attempt + 1));
+  }
+  const cached = path.join(RAW, `${name}.json`);
+  if (fs.existsSync(cached)) { console.warn(`::warning::[${name}] Overpass unavailable (${lastErr?.message.slice(0, 80)}); using the last download.`); return JSON.parse(fs.readFileSync(cached, 'utf8')); }
+  throw lastErr;
+}
+
+// Douglas–Peucker in metres, then Google polyline encoding (precision 5, as the transit data)
+function simplify(pts, tol) {
+  if (pts.length < 3) return pts;
+  const o = pts[0], kx = 111320 * Math.cos(o[0] * Math.PI / 180), ky = 110540;
+  const xy = pts.map(p => [(p[1] - o[1]) * kx, (p[0] - o[0]) * ky]), keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) { const [a, b] = st.pop(); let best = 0, bi = -1; const [ax, ay] = xy[a], [bx, by] = xy[b], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (xy[i][0] - ax) - dx * (xy[i][1] - ay)) / L; if (d > best) { best = d; bi = i; } }
+    if (best > tol) { keep[bi] = 1; st.push([a, bi], [bi, b]); } }
+  return pts.filter((_, i) => keep[i]);
+}
+function encode(pts) {
+  let out = '', pl = 0, po = 0;
+  const enc = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  for (const [a, o] of pts) { const la = Math.round(a * 1e5), lo = Math.round(o * 1e5); out += enc(la - pl) + enc(lo - po); pl = la; po = lo; }
+  return out;
+}
+
+fs.mkdirSync(OUT, { recursive: true });
+const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', packs: [] };
+for (const [i, s] of STATES.entries()) {
+  if (FROM && !fs.existsSync(path.join(FROM, `ski-${s.id}.json`))) continue;
+  if (!FROM && i) await sleep(30000);
+  let j;
+  try { j = await overpass(`ski-${s.id}`, query(s)); }
+  catch (e) { console.warn(`::warning::Ski data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}); skipped.`); 
+    const old = path.join(OUT, `${s.id}.json`); if (fs.existsSync(old)) manifest.packs.push(JSON.parse(fs.readFileSync(path.join(OUT, `${s.id}.meta.json`), 'utf8'))); continue; }
+  const lifts = [], slopes = [];
+  let bb = [90, 180, -90, -180];
+  for (const w of j.elements) {
+    if (w.type !== 'way' || !w.geometry || w.geometry.length < 2) continue;
+    const t = w.tags || {}, ll = w.geometry.map(g => [g.lat, g.lon]);
+    for (const [a, o] of ll) bb = [Math.min(bb[0], a), Math.min(bb[1], o), Math.max(bb[2], a), Math.max(bb[3], o)];
+    const name = t.name || t.ref || '';
+    if (t.aerialway && LIFTS.includes(t.aerialway) || t.railway === 'funicular') {
+      lifts.push({ p: encode(simplify(ll, 2)), t: t.aerialway || 'funicular', ...(name ? { n: name } : {}) });
+    } else if (t['piste:type'] === 'downhill') {
+      const closed = ll.length > 3 && ll[0][0] === ll[ll.length - 1][0] && ll[0][1] === ll[ll.length - 1][1];
+      const area = closed && (t.area === 'yes' || !!t.landuse || !!t.natural);
+      const d = DIFF[t['piste:difficulty']] ?? 9;
+      // a closed outline is simplified in two halves (start = end would collapse it)
+      const m = ll.length >> 1, pts = area ? [...simplify(ll.slice(0, m + 1), 4), ...simplify(ll.slice(m), 4).slice(1)] : simplify(ll, 2.5);
+      slopes.push({ p: encode(pts), d, ...(area ? { a: 1 } : {}), ...(name ? { n: name } : {}) });
+    }
+  }
+  const meta = { id: s.id, name: s.name, file: `${s.id}.json`, lifts: lifts.length, slopes: slopes.length, bbox: bb.map(v => +v.toFixed(4)) };
+  fs.writeFileSync(path.join(OUT, `${s.id}.json`), JSON.stringify({ lifts, slopes }));
+  fs.writeFileSync(path.join(OUT, `${s.id}.meta.json`), JSON.stringify(meta));
+  manifest.packs.push(meta);
+  console.log(`${s.name}: ${lifts.length} lifts, ${slopes.length} slopes, ${(fs.statSync(path.join(OUT, `${s.id}.json`)).size / 1e6).toFixed(2)} MB`);
+}
+fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 1));

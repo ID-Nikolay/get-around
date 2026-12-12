@@ -1,0 +1,48 @@
+name: Build ski lifts and slopes
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 * * 2'   # every Tuesday 04:41 UTC (the transit build runs on Monday)
+  push:
+    branches: [main]
+    paths: ['scripts-ski/**', '.github/workflows/build-ski.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ski
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore last downloaded ski data
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache-ski
+          key: overpass-ski-${{ github.run_id }}
+          restore-keys: overpass-ski-
+      - name: Download ski lifts and slopes from OpenStreetMap
+        run: node --max-old-space-size=8000 scripts-ski/build-ski.mjs
+      - name: Keep downloaded ski data for the next run
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache-ski
+          key: overpass-ski-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Commit updated ski data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ski
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Update ski lifts and slopes from OpenStreetMap"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 20; done
