@@ -13,24 +13,15 @@ const store = { get(k, d) { try { const v = localStorage.getItem('ga:' + k); ret
 // ---------- map ----------
 const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 6, maxZoom: 18 }).setView(store.get('view', [48.2085, 16.3726]).slice(0, 2), store.get('view', [0, 0, 12])[2] || 12);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
-// basemap.at — Austria's official free base map (CC BY 4.0); grey style keeps the transit lines in front.
-const BASEMAP_AT = 'https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png';
-const BASES = { light: BASEMAP_AT, dark: BASEMAP_AT };
-const ATTR = 'Base map &copy; <a href="https://basemap.at">basemap.at</a> (CC BY 4.0) · Lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-// basemap.at only covers Austria (transparent or missing tiles elsewhere), so a similar light-grey map lies underneath
-// for Bavaria and the neighbouring countries: Esri's free "Light Gray Canvas" (no key needed).
-const UNDER = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-const UNDER_REF = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
-const UNDER_ATTR = 'Outside Austria &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; OpenStreetMap contributors';
-let baseLayer = null, underLayer = null;
+// One background map for all of Europe, so Austria and its neighbours look the same: OpenStreetMap's own map,
+// turned grey (style.css) so the transit lines stay in front.
+const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const BASES = { light: OSM, dark: OSM };
+const ATTR = 'Map &amp; lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+let baseLayer = null;
 function setBase(name) {
   if (baseLayer) map.removeLayer(baseLayer);
-  if (underLayer) map.removeLayer(underLayer);
-  underLayer = BASES[name] ? L.layerGroup([
-    L.tileLayer(UNDER, { attribution: UNDER_ATTR, maxZoom: 19, maxNativeZoom: 16, zIndex: 0, className: 'base-' + name }),
-    L.tileLayer(UNDER_REF, { maxZoom: 19, maxNativeZoom: 16, zIndex: 0, className: 'base-' + name }),
-  ]).addTo(map) : null;
-  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, maxZoom: 19, maxNativeZoom: 19, zIndex: 1, bounds: [[46.3, 9.4], [49.1, 17.3]], className: 'base-' + name }).addTo(map) : null;
+  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, maxZoom: 19, maxNativeZoom: 19, className: 'base-' + name }).addTo(map) : null;
   if (!baseLayer) map.attributionControl.addAttribution('Lines &copy; OpenStreetMap contributors');
   document.documentElement.classList.toggle('map-dark', name === 'dark');
   document.querySelectorAll('[data-base]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.base === name)));

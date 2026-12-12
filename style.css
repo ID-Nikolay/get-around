@@ -8,7 +8,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-.base-light{filter:grayscale(1) brightness(1.04) contrast(.92)}
+.base-light{filter:grayscale(1) brightness(1.06) contrast(.82)}
 .map-dark .base-dark{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
 .map-dark #map{background:#0d131c}
 html,body{height:100%;margin:0}
