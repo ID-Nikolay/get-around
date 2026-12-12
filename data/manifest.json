@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T23:32:06.633Z",
+ "generated": "2026-12-12T04:08:38.269Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -36,6 +36,16 @@
    "id": "sbg",
    "name": "Salzburg",
    "code": "AT-5"
+  },
+  {
+   "id": "tirol",
+   "name": "Tirol",
+   "code": "AT-7"
+  },
+  {
+   "id": "vbg",
+   "name": "Vorarlberg",
+   "code": "AT-8"
   }
  ],
  "normalService": true,
@@ -44,81 +54,101 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 452219,
-   "routes": 423,
-   "skippedReplacement": 16,
-   "segments": 1065,
-   "stations": 1938
+   "bytes": 532981,
+   "routes": 500,
+   "skippedReplacement": 14,
+   "segments": 1200,
+   "stations": 2203
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 531726,
+   "bytes": 602068,
    "routes": 1057,
    "skippedReplacement": 10,
-   "segments": 1768,
+   "segments": 3028,
    "stations": 3003
   },
   {
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1547966,
+   "bytes": 1668979,
    "routes": 4812,
    "skippedReplacement": 7,
-   "segments": 5021,
+   "segments": 7311,
    "stations": 7848
   },
   {
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 216621,
+   "bytes": 235145,
    "routes": 471,
    "skippedReplacement": 0,
-   "segments": 752,
+   "segments": 1060,
    "stations": 1092
   },
   {
    "id": "bus-ooe",
    "label": "Bus — Oberösterreich",
    "file": "bus-ooe.json",
-   "bytes": 946826,
+   "bytes": 1044589,
    "routes": 1326,
    "skippedReplacement": 17,
-   "segments": 3222,
-   "stations": 4537
+   "segments": 4776,
+   "stations": 4539
   },
   {
    "id": "bus-stmk",
    "label": "Bus — Steiermark",
    "file": "bus-stmk.json",
-   "bytes": 994604,
+   "bytes": 1093576,
    "routes": 1727,
    "skippedReplacement": 0,
-   "segments": 2737,
-   "stations": 5532
+   "segments": 4157,
+   "stations": 5536
   },
   {
    "id": "bus-ktn",
    "label": "Bus — Kärnten",
    "file": "bus-ktn.json",
-   "bytes": 456413,
+   "bytes": 491122,
    "routes": 725,
    "skippedReplacement": 4,
-   "segments": 1256,
+   "segments": 1719,
    "stations": 2381
   },
   {
    "id": "bus-sbg",
    "label": "Bus — Salzburg",
    "file": "bus-sbg.json",
-   "bytes": 376072,
-   "routes": 371,
+   "bytes": 431723,
+   "routes": 375,
    "skippedReplacement": 0,
-   "segments": 1019,
-   "stations": 2253
+   "segments": 1577,
+   "stations": 2304
+  },
+  {
+   "id": "bus-tirol",
+   "label": "Bus — Tirol",
+   "file": "bus-tirol.json",
+   "bytes": 705783,
+   "routes": 891,
+   "skippedReplacement": 0,
+   "segments": 2988,
+   "stations": 3240
+  },
+  {
+   "id": "bus-vbg",
+   "label": "Bus — Vorarlberg",
+   "file": "bus-vbg.json",
+   "bytes": 352332,
+   "routes": 445,
+   "skippedReplacement": 0,
+   "segments": 1558,
+   "stations": 1894
   }
  ],
  "planned": [
@@ -146,9 +176,9 @@
  ],
  "preClosure": {
   "date": "2026-09-06T00:00:00Z",
-  "restoredRoutes": 22
+  "restoredRoutes": 24
  },
- "lines": 2243,
+ "lines": 2772,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
