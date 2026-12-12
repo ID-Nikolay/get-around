@@ -17,10 +17,16 @@ L.control.zoom({ position: 'bottomright' }).addTo(map);
 const BASEMAP_AT = 'https://mapsneu.wien.gv.at/basemap/bmapgrau/normal/google3857/{z}/{y}/{x}.png';
 const BASES = { light: BASEMAP_AT, dark: BASEMAP_AT };
 const ATTR = 'Base map &copy; <a href="https://basemap.at">basemap.at</a> (CC BY 4.0) · Lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-let baseLayer = null;
+// basemap.at only covers Austria (transparent or missing tiles elsewhere), so a similar light-grey map lies underneath
+// for Bavaria and the neighbouring countries: CARTO Positron, made from OpenStreetMap.
+const UNDER = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+const UNDER_ATTR = 'Outside Austria &copy; <a href="https://carto.com/attributions">CARTO</a>';
+let baseLayer = null, underLayer = null;
 function setBase(name) {
   if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, maxZoom: 19, maxNativeZoom: 19, bounds: [[46.3, 9.4], [49.1, 17.3]], className: 'base-' + name }).addTo(map) : null;
+  if (underLayer) map.removeLayer(underLayer);
+  underLayer = BASES[name] ? L.tileLayer(UNDER, { attribution: UNDER_ATTR, subdomains: 'abcd', maxZoom: 19, maxNativeZoom: 19, zIndex: 0, className: 'base-' + name }).addTo(map) : null;
+  baseLayer = BASES[name] ? L.tileLayer(BASES[name], { attribution: ATTR, maxZoom: 19, maxNativeZoom: 19, zIndex: 1, bounds: [[46.3, 9.4], [49.1, 17.3]], className: 'base-' + name }).addTo(map) : null;
   if (!baseLayer) map.attributionControl.addAttribution('Lines &copy; OpenStreetMap contributors');
   document.documentElement.classList.toggle('map-dark', name === 'dark');
   document.querySelectorAll('[data-base]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.base === name)));
