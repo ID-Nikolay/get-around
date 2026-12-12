@@ -679,7 +679,7 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
 (async () => {
   try {
     manifest = await getJSON('data/manifest.json');
-    $('#region').textContent = manifest.states.map(s => s.name).join(', ').replace(/, ([^,]*)$/, ' & $1');   // e.g. Wien, Niederösterreich & Burgenland
+    $('#region').textContent = manifest.states.length >= 9 ? 'Österreich' : manifest.states.map(s => s.name).join(', ').replace(/, ([^,]*)$/, ' & $1');   // all nine states: "Österreich"
     cats = manifest.categories;
     lines = await getJSON('data/lines.json');
     renderLayerList();
