@@ -791,14 +791,40 @@ function applyReroutes(cur, data) {
       if (stopPts.length) {
         const a = stopPts[stopPts.length - 1];
         let pts = path(a, p); if (!pts) { pts = [a, p]; straight++; }
-        pts = [a, ...pts, p];   // from stop to stop exactly
-        const ids = pts.map(q => { const i = nid--; out.push({ type: 'node', id: i, lat: q[0], lon: q[1] }); return i; });
-        const wid = nid--; out.push({ type: 'way', id: wid, nodes: ids, geometry: pts.map(([lat, lon]) => ({ lat, lon })), tags: { railway: 'subway' } });
-        legs.push({ type: 'way', ref: wid, role: '' });
+        else {   // start and end the track where it passes closest to the stops (no hook back to a track node behind a stop)
+          const near = (q, from, to) => { let bi = from, bd = Infinity; for (let i = from; i < to; i++) { const d = distM(pts[i], q); if (d < bd) { bd = d; bi = i; } } return bi; };
+          const h = Math.ceil(pts.length / 2), i0 = near(a, 0, h), i1 = near(p, Math.min(h, pts.length - 1), pts.length);
+          pts = pts.slice(i0, i1 + 1);
+        }
+        legs.push([a, ...pts, p]);   // from stop to stop exactly
       }
       stopPts.push(p);
     }
-    members.push(...legs);
+    // the new stretch as one smooth line (rounded corners, also through the stations), like a bored tunnel
+    let line = legs.flatMap((l, k) => k ? l.slice(1) : l).filter((q, k, arr) => !k || distM(arr[k - 1], q) > 3);
+    const dp = (pts, tol) => {   // Douglas-Peucker: drop small wiggles so the curves get a wide radius
+      if (pts.length < 3) return pts;
+      const kx = Math.cos(pts[0][0] * Math.PI / 180) * 111320, ky = 110540;
+      const off = (q, a, b) => { const [x, y] = [(q[1] - a[1]) * kx, (q[0] - a[0]) * ky], [dx, dy] = [(b[1] - a[1]) * kx, (b[0] - a[0]) * ky];
+        const L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, (x * dx + y * dy) / L)) : 0; return Math.hypot(x - t * dx, y - t * dy); };
+      let bi = 0, bd = 0; for (let i = 1; i < pts.length - 1; i++) { const d = off(pts[i], pts[0], pts[pts.length - 1]); if (d > bd) { bd = d; bi = i; } }
+      return bd < tol ? [pts[0], pts[pts.length - 1]] : [...dp(pts.slice(0, bi + 1), tol).slice(0, -1), ...dp(pts.slice(bi), tol)];
+    };
+    line = dp(line, 25);
+    for (let it = 0; it < 5 && line.length > 2; it++) {
+      const nx = [line[0]];
+      for (let k = 0; k < line.length - 1; k++) {
+        const [a, b] = [line[k], line[k + 1]];
+        nx.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+      }
+      nx.push(line[line.length - 1]); line = nx;
+    }
+    if (line.length > 1) {
+      if (stopPts.length > x.stops.length) line[0] = stopPts[0];   // join the kept part exactly
+      const ids = line.map(q => { const i = nid--; out.push({ type: 'node', id: i, lat: q[0], lon: q[1] }); return i; });
+      const wid = nid--; out.push({ type: 'way', id: wid, nodes: ids, geometry: line.map(([lat, lon]) => ({ lat, lon })), tags: { railway: 'subway' } });
+      members.push({ type: 'way', ref: wid, role: '' });
+    }
     const firstName = x.keep ? cNodes.get(members[0].ref)?.tags?.name || x.from : x.stops[0].name, lastName = x.stops[x.stops.length - 1].name;
     const t = base?.tags || old[0]?.tags || {};
     out = out.filter(e => !old.includes(e));
