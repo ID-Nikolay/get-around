@@ -2,6 +2,11 @@ name: Build ski lifts and slopes
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these states (e.g. stmk,ktn); empty = all'
+        required: false
+        default: ''
   schedule:
     - cron: '41 4 * * 2'   # every Tuesday 04:41 UTC (the transit build runs on Monday)
   push:
@@ -32,6 +37,8 @@ jobs:
           restore-keys: overpass-ski-
       - name: Download ski lifts and slopes from OpenStreetMap
         run: node --max-old-space-size=8000 scripts-ski/build-ski.mjs
+        env:
+          ONLY: ${{ github.event.inputs.only }}
       - name: Keep downloaded ski data for the next run
         if: success()
         uses: actions/cache/save@v4

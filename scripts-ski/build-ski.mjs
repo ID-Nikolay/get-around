@@ -17,16 +17,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LIFTS = ['cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet', 'funicular'];
 const DIFF = { novice: 0, easy: 1, intermediate: 2, advanced: 3, expert: 4, freeride: 5, extreme: 5 };
 
-const query = s => `[out:json][timeout:900][maxsize:1073741824];
+// bb (optional): only this box of the state — big states are downloaded in parts (one answer at once times out)
+const query = (s, bb) => { const f = bb ? `(area.a)(${bb.join(',')})` : '(area.a)'; return `[out:json][timeout:900][maxsize:1073741824];
 area["ISO3166-2"="${s.code}"]["admin_level"="4"]->.a;
 (
-  way["aerialway"~"^(${LIFTS.join('|')})$"](area.a);
-  way["piste:type"="downhill"](area.a);
-  way["railway"="funicular"](area.a);
+  way["aerialway"~"^(${LIFTS.join('|')})$"]${f};
+  way["piste:type"="downhill"]${f};
+  way["railway"="funicular"]${f};
 );
-out geom qt;`;
+out geom qt;`; };
+// states downloaded in parts (south, west, north, east boxes covering the state)
+const PARTS = {
+  stmk: [[46.60, 13.50, 47.30, 14.70], [46.60, 14.70, 47.30, 16.20], [47.30, 13.50, 47.90, 14.70], [47.30, 14.70, 47.90, 16.20]],
+};
+// only some states: ONLY=stmk,ktn (the others keep their last files)
+const ONLY = (process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean);
+async function download(s) {
+  if (!PARTS[s.id]) return overpass(`ski-${s.id}`, query(s));
+  const seen = new Set(), elements = [];
+  for (const [k, bb] of PARTS[s.id].entries()) {
+    if (k && !FROM) await sleep(20000);
+    const j = await overpass(`ski-${s.id}-${k + 1}`, query(s, bb), true);
+    for (const e of j.elements) if (!seen.has(e.type + e.id)) { seen.add(e.type + e.id); elements.push(e); }
+  }
+  if (!elements.length) throw new Error('empty result');
+  return { elements };
+}
 
-async function overpass(name, q) {
+async function overpass(name, q, part = false) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -38,7 +56,7 @@ async function overpass(name, q) {
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
         const json = JSON.parse(txt);
         if (json.remark && /error|timeout|timed out/i.test(json.remark)) throw new Error(json.remark);
-        if (!json.elements?.length && !/^ski-wien$/.test(name)) throw new Error('empty result');   // every state but Vienna has ski areas
+        if (!json.elements?.length && !part && !/^ski-wien$/.test(name)) throw new Error('empty result');   // every state but Vienna has ski areas
         fs.mkdirSync(RAW, { recursive: true }); fs.writeFileSync(path.join(RAW, `${name}.json`), txt);
         console.log(`[${name}] ${(txt.length / 1e6).toFixed(1)} MB, ${json.elements.length} elements`);
         return json;
@@ -71,11 +89,16 @@ function encode(pts) {
 
 fs.mkdirSync(OUT, { recursive: true });
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', packs: [] };
-for (const [i, s] of STATES.entries()) {
-  if (FROM && !fs.existsSync(path.join(FROM, `ski-${s.id}.json`))) continue;
-  if (!FROM && i) await sleep(30000);
+let first = true;
+for (const s of STATES) {
+  if (ONLY.length && !ONLY.includes(s.id)) {   // keep the last file of this state
+    const m = path.join(OUT, `${s.id}.meta.json`); if (fs.existsSync(m)) manifest.packs.push(JSON.parse(fs.readFileSync(m, 'utf8'))); continue;
+  }
+  if (FROM && !fs.existsSync(path.join(FROM, `ski-${s.id}.json`)) && !PARTS[s.id]) continue;
+  if (!FROM && !first) await sleep(30000);
+  first = false;
   let j;
-  try { j = await overpass(`ski-${s.id}`, query(s)); }
+  try { j = await download(s); }
   catch (e) { console.warn(`::warning::Ski data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}); skipped.`); 
     const old = path.join(OUT, `${s.id}.json`); if (fs.existsSync(old)) manifest.packs.push(JSON.parse(fs.readFileSync(path.join(OUT, `${s.id}.meta.json`), 'utf8'))); continue; }
   const lifts = [], slopes = [];
