@@ -89,6 +89,20 @@ const prefixOf = (a, b) => a !== b && b.startsWith(a + ' ') && SAME_PLACE.test(b
 // 350 m (Hauptbahnhof/Hbf on both) or 250 m (Bahnhof/Bf) they are one station. "Bahnhofstraße" is not a station word.
 const HUB_H = /\b(hauptbahnhof|hbf)\b/i, HUB_B = /\b(bahnhof|bf)\b/i;
 const hubWord = n => HUB_H.test(n) ? 'H' : HUB_B.test(n) ? 'B' : null;
+// The same stop under two names: "Oed" / "Linz Oed", "Leonding" / "Leonding Lokalbahn", "Meixnerkreuzung" / "Meixnerkreuzung (B139)",
+// "Traun" / "Traun Bahnhof (Vorplatz)" — once notes in brackets and station words are left out, one name's words are all in
+// the other's (within 150 m); and any two stops within 50 m are one place ("Mühlkreisbahnhof" / "Linz Urfahr").
+const STOP_WORDS = /^(bahnhof|bahnhst|bf|hbf|bahnhaltestelle|haltestelle|hst|lokalbahn|vorplatz|bus|busbahnhof|terminal|wien|u|s|s-bahn|u-bahn)$/;
+const coreWords = n => String(n || '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[\s,/\-–]+/).filter(w => w && !STOP_WORDS.test(w));
+function sameStop(t, s) {
+  const d = distM(t, s);
+  if (d < 50) return true;
+  if (d >= 150) return false;
+  const a = coreWords(t.n0 || t.n), b = coreWords(s.n);
+  if (!a.length || !b.length) return false;
+  const [x, y] = a.length <= b.length ? [a, b] : [b, a];
+  return x.some(w => w.length >= 4) && x.every(w => y.includes(w));
+}
 function sameHub(t, s) {
   const a = hubWord(t.n0 || t.n), b = hubWord(s.n);
   return !!(a && b) && distM(t, s) < (a === 'H' && b === 'H' ? 350 : 250);
@@ -101,7 +115,7 @@ function mergeStations(pack) {
     if (!hit) {
       const gi = Math.floor(s.a / SG), gj = Math.floor(s.o / SG);
       for (let di = -1; di <= 1 && !hit; di++) for (let dj = -1; dj <= 1 && !hit; dj++)
-        hit = (stnGrid.get((gi + di) + ',' + (gj + dj)) || []).find(t => ((prefixOf(t.k, s.k) || prefixOf(s.k, t.k)) && distM(t, s) < 300) || sameHub(t, s));
+        hit = (stnGrid.get((gi + di) + ',' + (gj + dj)) || []).find(t => ((prefixOf(t.k, s.k) || prefixOf(s.k, t.k)) && distM(t, s) < 300) || sameHub(t, s) || sameStop(t, s));
       if (hit && stnRank(s) > stnRank(hit)) hit.n = s.n;
     }
     if (hit) { s.l.forEach(l => { if (!hit.l.includes(l)) hit.l.push(l); }); }
