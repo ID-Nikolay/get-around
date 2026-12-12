@@ -462,8 +462,50 @@ function buildPack(json, keepRel) {
     l: [...c.lines].sort((a, b) => a - b),
   }));
 
-  const merged = collapseTracks(groups, segments, COLLAPSE).map(seg => ({ p: encode(seg.ll), s: seg.s }));
+  const merged = tidyRail(groups, collapseTracks(groups, segments, COLLAPSE), stations).map(seg => ({ p: encode(seg.ll), s: seg.s }));
   return { groups, segments: merged, stations, used, skipped };
+}
+
+// After merging parallel tracks: (1) a bundle that carries the high-speed (wine red) stroke takes the other intercity &
+// regional trains into it — one wine-red line, not grey and wine red side by side (regional trains often run on their
+// own track a few metres away); (2) short intercity & regional pieces that lead nowhere (a free end without a station,
+// under 600 m) are dropped.
+function tidyRail(groups, segs, stations) {
+  const hs = groups.findIndex(g => g.c === 'rail' && g.col === HIGH_SPEED.colour);
+  if (hs >= 0) for (const seg of segs) {
+    const h = seg.s.find(([g]) => g === hs);
+    if (!h) continue;
+    for (const [g, ls] of seg.s) if (g !== hs && groups[g].c === 'rail') for (const l of ls) if (!h[1].includes(l)) h[1].push(l);
+    seg.s = seg.s.filter(([g]) => g === hs || groups[g].c !== 'rail');
+  }
+  // free ends: segment end points that no other segment touches (within ~25 m)
+  const key = p => `${Math.round(p[0] * 4000)},${Math.round(p[1] * 2700)}`;   // ~28 m cells
+  const ends = new Map();
+  const near = p => { const [a, b] = key(p).split(',').map(Number); let n = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += ends.get(`${a + i},${b + j}`) || 0; return n; };
+  for (const seg of segs) for (const p of [seg.ll[0], seg.ll[seg.ll.length - 1]]) ends.set(key(p), (ends.get(key(p)) || 0) + 1);
+  const len = ll => ll.reduce((t, p, i) => i ? t + distM(ll[i - 1], p) : 0, 0);
+  const stationNear = p => stations.some(st => Math.abs(st.a - p[0]) < 0.003 && Math.abs(st.o - p[1]) < 0.004 && distM([st.a, st.o], p) < 150);
+  let dropped = 0;
+  const out = segs.filter(seg => {
+    if (!seg.s.every(([g]) => groups[g].c === 'rail') || len(seg.ll) > 600) return true;
+    const free = [seg.ll[0], seg.ll[seg.ll.length - 1]].filter(p => near(p) <= 1 && !stationNear(p));
+    // a dead end: at least one end free (touches nothing) and no station there
+    const deadEnd = free.some(p => { const [a, b] = key(p).split(',').map(Number); let other = false;
+      for (const s2 of segs) if (s2 !== seg) for (const q of s2.ll) if (distM(p, q) < 30) { other = true; break; } return !other; });
+    if (deadEnd) { dropped++; return false; }
+    return true;
+  });
+  // short intercity & regional pieces between two high-speed strokes (crossovers, a few hundred metres of own track)
+  // join the high-speed stroke, so the line stays wine red instead of flickering grey
+  let joined = 0;
+  if (hs >= 0) for (const seg of out) {
+    if (!seg.s.every(([g]) => groups[g].c === 'rail') || seg.s.some(([g]) => g === hs) || len(seg.ll) > 600) continue;
+    const hsAt = p => out.some(o => o !== seg && o.s.some(([g]) => g === hs) && o.ll.some(q => distM(p, q) < 30));
+    if (hsAt(seg.ll[0]) && hsAt(seg.ll[seg.ll.length - 1])) { seg.s = [[hs, [...new Set(seg.s.flatMap(([, ls]) => ls))]]]; joined++; }
+  }
+  if (dropped || joined) console.log(`[tidyRail] dropped ${dropped} short dead-end intercity/regional pieces, ${joined} short pieces joined the high-speed line`);
+  return out;
 }
 
 // Replace the current versions of the routes in `pick` (same relation, or same S-Bahn/CAT line) with `pick`.
