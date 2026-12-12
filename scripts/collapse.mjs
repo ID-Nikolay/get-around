@@ -29,7 +29,7 @@ export function collapseTracks(groups, segments, cfg) {
       if (!c) { rest.push(e); continue; }
       const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
       // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, strokes: [] });
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -37,7 +37,7 @@ export function collapseTracks(groups, segments, cfg) {
     for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
   }
   // two passes: the second one cleans up tracks that only became parallel after the first merge
-  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false, false, f.roads).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, true, f.polish, f.roads));
+  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false, false, f.roads).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, f.tidy, f.polish, f.roads));   // tidy: false → no curves drawn at branches (buses)
   return out;
 }
 
