@@ -272,7 +272,8 @@ function lineFor(rel) {
   const { cat, ref } = classify(t);
   const col = colourFor(cat, ref, t);
   // bus and tram lines of different systems are different lines even with the same number (Wiener Neustadt 6 ≠ St. Pölten LUP 6)
-  const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${t.network || ''}|${cat === 'bus' || cat === 'tram' || cat === 'coach' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
+  const city = cat === 'ubahn' ? (/münchen|mvg|swm/i.test(`${t.operator} ${t.network}`) ? 'muc|' : /nürnberg|vag|vgn/i.test(`${t.operator} ${t.network}`) ? 'nue|' : '') : '';
+  const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${city}${t.network || ''}|${cat === 'bus' || cat === 'tram' || cat === 'coach' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
   if (!lineIndex.has(key)) {
     lineIndex.set(key, lines.length);
     const from = norm(t.from), to = norm(t.to);
@@ -767,7 +768,12 @@ function applyReroutes(cur, data) {
   for (const e of cur.elements) { if (e.type === 'node') cNodes.set(e.id, e); else if (e.type === 'way') cWays.set(e.id, e); }
   let out = [...cur.elements], nid = -7e9, report = [];
   for (const x of REROUTES) {
-    const old = out.filter(e => e.type === 'relation' && !skipRoute(e.tags || {}) && classify(e.tags || {}).ref === x.ref);
+    // only Vienna's line of that number — Munich and Nuremberg have a U2 and U5 too
+    const inVienna = r => { const t = r.tags || {};
+      if (/wiener linien/i.test(t.operator || '') || /^VOR$/i.test(t.network || '')) return true;
+      const st = r.members.filter(m => m.type === 'node').map(m => cNodes.get(m.ref)).filter(Boolean);
+      return st.length > 0 && st.every(n => n.lat > 48.10 && n.lat < 48.33 && n.lon > 16.18 && n.lon < 16.58) && !/münchen|mvg|vag|nürnberg|mvv|vgn/i.test(`${t.operator || ''} ${t.network || ''}`); };
+    const old = out.filter(e => e.type === 'relation' && !skipRoute(e.tags || {}) && classify(e.tags || {}).ref === x.ref && inVienna(e));
     const members = [], stopPts = [];
     let base = old.find(r => new RegExp(x.from || '^$', 'i').test(cNodes.get(r.members.find(m => m.type === 'node' && /^stop/.test(m.role))?.ref)?.tags?.name || ''));
     if (x.keep) {
