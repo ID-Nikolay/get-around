@@ -80,3 +80,27 @@ h2{font-size:13px;font-weight:600;color:var(--muted);margin:16px 0 8px}
   .panel.collapsed{max-height:none}
   .info{left:12px;right:12px;width:auto;top:12px;max-height:40%}
 }
+
+/* departures and journey planner (journey.js) */
+.journey{margin-bottom:18px}
+.jr-field{position:relative;margin-bottom:6px}
+.jr-field input,.jr-when input,.jr-when select{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg,#fff);color:inherit}
+.jr-when{display:grid;grid-template-columns:auto 1fr;gap:6px;margin-bottom:8px}
+.jr-when button{grid-column:1/-1;font:inherit;font-weight:600;padding:10px;border:0;border-radius:10px;background:#10223a;color:#fff;cursor:pointer}
+.jr-wait{font-size:13px;color:#667;margin:6px 0}
+.jr-it{display:grid;grid-template-columns:1fr auto;gap:2px 8px;width:100%;text-align:left;font:inherit;padding:9px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;cursor:pointer}
+.jr-it.on{border-color:#10223a;box-shadow:0 0 0 1px #10223a}
+.jr-it .tt{font-weight:700}.jr-it .du{font-size:12.5px;color:#667;text-align:right}
+.jr-it .legs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px}
+.jr-chip{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:18px;padding:0 5px;border-radius:4px;font:700 11px/1 Inter,system-ui,sans-serif;white-space:nowrap;vertical-align:middle}
+.jr-chip.tram,.jr-chip.bus{border-radius:9px}
+.jr-legs{list-style:none;margin:8px 0;padding:0}
+.jr-legs li{display:grid;grid-template-columns:44px 1fr;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.45}
+.jr-legs li.walk{color:#667}
+.jr-legs .t,.jr-table .t{font-variant-numeric:tabular-nums;font-weight:600}
+.jr-table{width:100%;border-collapse:collapse;font-size:13px}
+.jr-table td{padding:4px 3px;border-top:1px solid var(--line);vertical-align:middle}
+.jr-table .h{width:100%}.jr-table .tr{color:#667;text-align:right;white-space:nowrap}
+.jr-table .late{color:#c62828;font-size:11px}.jr-table .ok{color:#2e7d32;font-size:8px}
+.jr-src{font-size:11.5px;color:#778;margin:6px 0 0}
+.jr-deps{margin-top:10px}
