@@ -36,6 +36,12 @@ export const CATEGORIES = {
 // Fixed S-Bahn colours (override OpenStreetMap): S80 Hütteldorf – Aspern Nord in light purple (distinct from the U2's purple).
 export const SBAHN_COLOURS = { S80: '#b39ddb' };
 
+// Tracks left out: inside each box, tracks used only by intercity & regional trains are dropped (the main line there
+// also carries the S-Bahn and stays). For bypasses that would draw a second strand beside the main line.
+export const DROP_TRACKS = [
+  { name: 'Matzleinsdorf freight yard bypass (Wien)', bbox: [48.1745, 16.3360, 48.1810, 16.3600] },
+];
+
 // High-speed trains: tracks used by Railjet or ICE trains are drawn in this colour (with every service on them),
 // the rest of the intercity & regional network in the category colour.
 export const HIGH_SPEED = { colour: '#7b1e3a', label: 'Railjet & ICE', match: /^(RJX?|ICE)\b/ };

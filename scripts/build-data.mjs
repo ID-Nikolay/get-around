@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -387,6 +387,13 @@ function buildPack(json, keepRel) {
   if (hs >= 0) for (const u of wayUse.values()) {
     if (!u.has(hs)) continue;
     for (const [g, ls] of [...u]) if (g !== hs && groups[g].c === 'rail') { ls.forEach(l => u.get(hs).add(l)); u.delete(g); }
+  }
+
+  // tracks left out (DROP_TRACKS): wholly inside a box and used only by intercity & regional trains
+  for (const [wid, u] of [...wayUse]) {
+    const w = ways.get(wid); if (!w?.geometry) continue;
+    if (![...u.keys()].every(g => groups[g].c === 'rail')) continue;
+    if (DROP_TRACKS.some(({ bbox: b }) => w.geometry.every(g => g.lat >= b[0] && g.lat <= b[2] && g.lon >= b[1] && g.lon <= b[3]))) wayUse.delete(wid);
   }
 
   // --- merge ways with identical signature into chains ---
