@@ -196,7 +196,7 @@ export const EXTENSIONS = [
 // A stop is the station of that name near `at` (existing or under construction in OpenStreetMap), or a new stop at `at`.
 export const REROUTES = [
   {
-    name: 'U2xU5 1. Baustufe (Wiener Linien, 2030)',
+    name: 'U2xU5 (Wiener Linien): 1st stage 2030, 2nd stage to Wienerberg',
     ref: 'U2', from: 'Seestadt', keep: 'Schottentor',
     stops: [
       { name: 'Rathaus',                  at: [48.2100, 16.3552] },
@@ -204,10 +204,13 @@ export const REROUTES = [
       { name: 'Pilgramgasse',             at: [48.1921, 16.3543] },   // U4
       { name: 'Reinprechtsdorfer Straße', at: [48.1866, 16.3527] },
       { name: 'Matzleinsdorfer Platz',    at: [48.1806, 16.3585] },   // S-Bahn
+      // 2nd stage (#17): on to Wienerberg
+      { name: 'Gußriegelstraße',          at: [48.1738, 16.3560] },   // tram 1
+      { name: 'Wienerberg',               at: [48.1683, 16.3508] },   // Wienerberg City, tram O
     ],
   },
   {
-    name: 'U2xU5 1. Baustufe (Wiener Linien, 2030)',
+    name: 'U2xU5 (Wiener Linien): 1st stage 2030, 2nd stage to Hernals',
     ref: 'U5',
     stops: [
       { name: 'Karlsplatz',      at: [48.2010, 16.3693] },
@@ -215,6 +218,11 @@ export const REROUTES = [
       { name: 'Volkstheater',    at: [48.2052, 16.3580] },
       { name: 'Rathaus',         at: [48.2100, 16.3552] },
       { name: 'Frankhplatz',     at: [48.2150, 16.3545] },
+      // 2nd stage (#16): on to Hernals
+      { name: 'Arne-Karlsson-Park', at: [48.2198, 16.3530] },        // trams 5, 33, 37, 38, 40–42
+      { name: 'Michelbeuern-AKH',   at: [48.2210, 16.3439] },        // U6
+      { name: 'Elterleinplatz',     at: [48.2190, 16.3345] },        // trams 43, 9
+      { name: 'Hernals',            at: [48.2212, 16.3225] },        // S45
     ],
   },
 ];
