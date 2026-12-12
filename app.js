@@ -84,6 +84,15 @@ const gridKey = (a, o) => Math.floor(a / SG) + ',' + Math.floor(o / SG);
 // "flughafen wien" → "flughafen wien busterminal" — but not "krems" → "krems dreifaltigkeitsplatz" (another stop)
 const SAME_PLACE = /^(?=\S)(?:(?:an der|an dem|am|bei|in der|im|ob der) \S+)?\s*(?:nö|noe)?\s*(?:\S*növog\S*|bahnhof\S*|busbahnhof|bf|bus|busterminal|terminal|vorplatz|\/?p\+r)?$/;
 const prefixOf = (a, b) => a !== b && b.startsWith(a + ' ') && SAME_PLACE.test(b.slice(a.length + 1));
+// Stops around a station all carry a station word, but in many forms: "Graz Hauptbahnhof" (trains), "Hauptbahnhof",
+// "Hauptbahnhof Graz", "Daungasse/Hauptbahnhof" (trams, buses), "Wels Hauptbahnhof B3", "Bahnhof, Steig 3b" — within
+// 350 m (Hauptbahnhof/Hbf on both) or 250 m (Bahnhof/Bf) they are one station. "Bahnhofstraße" is not a station word.
+const HUB_H = /\b(hauptbahnhof|hbf)\b/i, HUB_B = /\b(bahnhof|bf)\b/i;
+const hubWord = n => HUB_H.test(n) ? 'H' : HUB_B.test(n) ? 'B' : null;
+function sameHub(t, s) {
+  const a = hubWord(t.n0 || t.n), b = hubWord(s.n);
+  return !!(a && b) && distM(t, s) < (a === 'H' && b === 'H' ? 350 : 250);
+}
 const stnRank = s => Math.max(0, ...s.l.map(li => CAT_ORDER.indexOf(lines[li]?.c)));
 function mergeStations(pack) {
   for (const s of pack.stations) {
@@ -92,12 +101,12 @@ function mergeStations(pack) {
     if (!hit) {
       const gi = Math.floor(s.a / SG), gj = Math.floor(s.o / SG);
       for (let di = -1; di <= 1 && !hit; di++) for (let dj = -1; dj <= 1 && !hit; dj++)
-        hit = (stnGrid.get((gi + di) + ',' + (gj + dj)) || []).find(t => (prefixOf(t.k, s.k) || prefixOf(s.k, t.k)) && distM(t, s) < 300);
+        hit = (stnGrid.get((gi + di) + ',' + (gj + dj)) || []).find(t => ((prefixOf(t.k, s.k) || prefixOf(s.k, t.k)) && distM(t, s) < 300) || sameHub(t, s));
       if (hit && stnRank(s) > stnRank(hit)) hit.n = s.n;
     }
     if (hit) { s.l.forEach(l => { if (!hit.l.includes(l)) hit.l.push(l); }); }
     else {
-      const t = { n: s.n, k: s.k, a: s.a, o: s.o, l: s.l.slice() }; list.push(t); stations.push(t);
+      const t = { n: s.n, n0: s.n, k: s.k, a: s.a, o: s.o, l: s.l.slice() }; list.push(t); stations.push(t);
       const g = gridKey(t.a, t.o); if (!stnGrid.has(g)) stnGrid.set(g, []); stnGrid.get(g).push(t);
     }
   }
