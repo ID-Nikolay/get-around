@@ -28,7 +28,7 @@ area["ISO3166-2"="${s.code}"]["admin_level"="4"]->.a;
 out geom qt;`; };
 // states downloaded in parts (south, west, north, east boxes covering the state)
 const PARTS = {
-  stmk: [[46.60, 13.50, 47.30, 14.70], [46.60, 14.70, 47.30, 16.20], [47.30, 13.50, 47.90, 14.70], [47.30, 14.70, 47.90, 16.20]],
+  stmk: [[46.60, 13.50, 47.30, 14.70], [46.60, 14.70, 47.30, 16.20], [47.30, 13.50, 47.90, 14.70], [47.30, 14.70, 47.90, 15.40], [47.30, 15.40, 47.90, 16.20]],
 };
 // only some states: ONLY=stmk,ktn (the others keep their last files)
 const ONLY = (process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean);
