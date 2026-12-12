@@ -679,7 +679,9 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
 (async () => {
   try {
     manifest = await getJSON('data/manifest.json');
-    $('#region').textContent = manifest.states.length >= 9 ? 'Österreich' : manifest.states.map(s => s.name).join(', ').replace(/, ([^,]*)$/, ' & $1');   // all nine states: "Österreich"
+    { const at = manifest.states.filter(s => /^AT-/.test(s.code)), other = manifest.states.filter(s => !/^AT-/.test(s.code));   // "Österreich & Bayern"
+  const names = [...(at.length >= 9 ? ['Österreich'] : at.map(s => s.name)), ...other.map(s => s.name)];
+  $('#region').textContent = names.join(', ').replace(/, ([^,]*)$/, ' & $1'); }
     cats = manifest.categories;
     lines = await getJSON('data/lines.json');
     renderLayerList();

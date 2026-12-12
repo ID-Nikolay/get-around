@@ -75,9 +75,12 @@ out geom;
 node["name"~"${names}"](${REROUTE_BBOX.join(',')});
 out;`;
 }
-for (const s of STATES) {
+// bus downloads: one per state, or per part of a big state (Bavaria: per Regierungsbezirk, admin_level 5)
+const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, area: `area["boundary"="administrative"]["admin_level"="5"]["name"="${p.name}"]->.a;` }))
+  : [{ id: s.id, name: s.name, area: areaOf([s.code]) }]);
+for (const s of BUS_UNITS) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
-${areaOf([s.code])}
+${s.area}
 rel(area.a)["type"="route"]["route"~"^(bus|trolleybus)$"]->.r;
 .r out body;
 way(r.r)(${bbox});
@@ -218,7 +221,7 @@ function colourFor(cat, ref, t) {
   if (cat === 'bus' || cat === 'tram' || cat === 'coach') return systemFor(cat, ref, t).colour;   // one colour per system
   if (cat === 'rail') return HIGH_SPEED.match.test(ref) ? HIGH_SPEED.colour : CATEGORIES.rail.colour; // combined network
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
-  if (cat === 'ubahn' && UBAHN_COLOURS[ref]) return UBAHN_COLOURS[ref];
+  if (cat === 'ubahn' && UBAHN_COLOURS[ref] && /wiener linien|VOR/i.test(`${t.operator || ''} ${t.network || ''}`)) return UBAHN_COLOURS[ref];   // Vienna only
   if (cat === 'sbahn' && SBAHN_COLOURS[ref] && /VOR|ÖBB|OEBB/i.test(`${t.network || ''} ${t.operator || ''}`)) return SBAHN_COLOURS[ref];   // Vienna region S-Bahn
   let c = norm(t.colour).toLowerCase();
   const named = { red: '#d2232a', blue: '#1f5aa6', green: '#319f49', yellow: '#f2c200', orange: '#ee7d00', purple: '#8e3f97', brown: '#8b5a2b', black: '#222222', grey: '#777777', gray: '#777777' };
@@ -813,7 +816,7 @@ const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];
 manifest.preClosure = { date: PRE_CLOSURE.date, restoredRoutes: restored };
 
 const seenBus = new Set();
-for (const s of STATES) {
+for (const s of BUS_UNITS) {
   if (!FROM) await sleep(45000); // be polite to the public Overpass servers
   let j;
   try { j = await overpass(`bus-${s.id}`, queries[`bus-${s.id}`]); }

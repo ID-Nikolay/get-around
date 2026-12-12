@@ -1,5 +1,5 @@
 // Get Around — build configuration
-// All nine Austrian states. Next: Bavaria (DE-BY, see issue #18).
+// All nine Austrian states and Bavaria (DE-BY).
 export const STATES = [
   { code: 'AT-9', id: 'wien', name: 'Wien' },
   { code: 'AT-3', id: 'noe',  name: 'Niederösterreich' },
@@ -10,11 +10,16 @@ export const STATES = [
   { code: 'AT-5', id: 'sbg',  name: 'Salzburg' },
   { code: 'AT-7', id: 'tirol', name: 'Tirol' },
   { code: 'AT-8', id: 'vbg',  name: 'Vorarlberg' },
+  // Bavaria: buses downloaded per Regierungsbezirk (one request for all of Bavaria would time out)
+  { code: 'DE-BY', id: 'by', name: 'Bayern', busParts: [
+    { id: 'by-obb', name: 'Oberbayern' }, { id: 'by-ndb', name: 'Niederbayern' }, { id: 'by-opf', name: 'Oberpfalz' },
+    { id: 'by-ofr', name: 'Oberfranken' }, { id: 'by-mfr', name: 'Mittelfranken' }, { id: 'by-ufr', name: 'Unterfranken' },
+    { id: 'by-swb', name: 'Schwaben' } ] },
 ];
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
 // routes that leave the covered states (e.g. Railjets to Munich or Budapest).
-export const BBOX = [46.35, 9.50, 49.05, 17.20];    // all of Austria: west to Bregenz/the Swiss border
+export const BBOX = [46.35, 8.95, 50.60, 17.20];    // all of Austria and Bavaria (north to Hof/Aschaffenburg)
 
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -81,7 +86,29 @@ export const SYSTEMS = [
   { name: 'Graz Linien',        cat: 'tram', colour: '#3f8f29', match: t => /graz linien|holding graz/i.test(op(t)) || /mariatrost|andritz|puntigam|liebenau|eggenberg|reininghaus|krenngasse|st\.? ?leonhard|wetzelsdorf|smart city|peter-tunner|zentralfriedhof graz/i.test(t.name || '') },
   { name: 'Traunseetram',       cat: 'tram', colour: '#00838f', match: t => /stern & hafferl|traunsee|gmunden/i.test(`${t.name || ''} ${op(t)}`) },
   { name: 'Graz Linien',        cat: 'bus',  colour: '#00696b', match: t => /graz linien|holding graz/i.test(op(t)) },
+  // Bavaria
+  { name: 'MVG München',        cat: 'tram', colour: '#d6001c', match: t => /münchner verkehrsgesellschaft|\bMVG\b/i.test(op(t)) },
+  { name: 'MVG München',        cat: 'bus',  colour: '#00586a', match: t => /münchner verkehrsgesellschaft|\bMVG\b/i.test(op(t)) },
+  { name: 'VAG Nürnberg',       cat: 'tram', colour: '#c4001a', match: t => /VAG|verkehrs-aktiengesellschaft nürnberg/i.test(op(t)) },
+  { name: 'VAG Nürnberg',       cat: 'bus',  colour: '#6b2c91', match: t => /VAG|verkehrs-aktiengesellschaft nürnberg/i.test(op(t)) },
+  { name: 'swa Augsburg',       cat: 'tram', colour: '#00843d', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
+  { name: 'swa Augsburg',       cat: 'bus',  colour: '#2e7d32', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
+  { name: 'WVV Würzburg',       cat: 'tram', colour: '#e2001a', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
+  { name: 'WVV Würzburg',       cat: 'bus',  colour: '#00838f', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
+  { name: 'Stadtwerk Regensburg', cat: 'bus', colour: '#ad1457', match: t => /stadtwerk regensburg|regensburger verkehrsbetriebe|\bRVB\b/i.test(op(t)) },
+  { name: 'INVG Ingolstadt',    cat: 'bus',  colour: '#ef6c00', match: t => /\bINVG\b|ingolstädter verkehrs/i.test(op(t)) },
   { name: 'IVB Innsbruck',      cat: 'tram', colour: '#e2001a', match: t => /innsbrucker verkehrsbetriebe|\bIVB\b/i.test(op(t)) || /stubaitalbahn/i.test(t.name || '') },
+  // Bavaria
+  { name: 'MVG München',        cat: 'tram', colour: '#d6001c', match: t => /münchner verkehrsgesellschaft|\bMVG\b/i.test(op(t)) },
+  { name: 'MVG München',        cat: 'bus',  colour: '#00586a', match: t => /münchner verkehrsgesellschaft|\bMVG\b/i.test(op(t)) },
+  { name: 'VAG Nürnberg',       cat: 'tram', colour: '#c4001a', match: t => /VAG|verkehrs-aktiengesellschaft nürnberg/i.test(op(t)) },
+  { name: 'VAG Nürnberg',       cat: 'bus',  colour: '#6b2c91', match: t => /VAG|verkehrs-aktiengesellschaft nürnberg/i.test(op(t)) },
+  { name: 'swa Augsburg',       cat: 'tram', colour: '#00843d', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
+  { name: 'swa Augsburg',       cat: 'bus',  colour: '#2e7d32', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
+  { name: 'WVV Würzburg',       cat: 'tram', colour: '#e2001a', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
+  { name: 'WVV Würzburg',       cat: 'bus',  colour: '#00838f', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
+  { name: 'Stadtwerk Regensburg', cat: 'bus', colour: '#ad1457', match: t => /stadtwerk regensburg|regensburger verkehrsbetriebe|\bRVB\b/i.test(op(t)) },
+  { name: 'INVG Ingolstadt',    cat: 'bus',  colour: '#ef6c00', match: t => /\bINVG\b|ingolstädter verkehrs/i.test(op(t)) },
   { name: 'IVB Innsbruck',      cat: 'bus',  colour: '#5e35b1', match: t => /innsbrucker verkehrsbetriebe|\bIVB\b/i.test(op(t)) },
   { name: 'Salzburg AG',        cat: 'bus',  colour: '#b5121b', match: t => /salzburg ag/i.test(op(t)) },   // Obus (trolleybuses) and city buses
   { name: 'Klagenfurt Mobil',   cat: 'bus',  colour: '#00838f', match: t => /klagenfurt mobil|stadtwerke klagenfurt|\bKMG\b/i.test(op(t)) },
@@ -93,7 +120,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$/i;
+export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$/i;
 // Systems that come out under several names → one name
 export const SYSTEM_ALIASES = {
   'Stadtbus Bruck/Mur': 'Stadtbus Bruck an der Mur', 'Stadtbus Koloman-Wallisch-Platz': 'Stadtbus Bruck an der Mur',

@@ -1,6 +1,6 @@
 # Get Around
 
-An interactive map of the public transport network — trains, S-Bahn, U-Bahn, Lokalbahn, trams and buses — covering **all of Austria** (all nine states); Bavaria is next.
+An interactive map of the public transport network — trains, S-Bahn, U-Bahn, Lokalbahn, trams and buses — covering **all of Austria** (all nine states) **and Bavaria** (buses downloaded per Regierungsbezirk).
 
 ## What the map shows
 
