@@ -37,7 +37,8 @@ async function overpass(name, q) {
         const txt = await res.text();
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
         const json = JSON.parse(txt);
-        if (json.remark && /error/i.test(json.remark)) throw new Error(json.remark);
+        if (json.remark && /error|timeout|timed out/i.test(json.remark)) throw new Error(json.remark);
+        if (!json.elements?.length && !/^ski-wien$/.test(name)) throw new Error('empty result');   // every state but Vienna has ski areas
         fs.mkdirSync(RAW, { recursive: true }); fs.writeFileSync(path.join(RAW, `${name}.json`), txt);
         console.log(`[${name}] ${(txt.length / 1e6).toFixed(1)} MB, ${json.elements.length} elements`);
         return json;
