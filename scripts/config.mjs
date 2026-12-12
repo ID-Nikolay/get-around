@@ -112,7 +112,9 @@ export const PRE_CLOSURE = {
   date: '2026-09-06T00:00:00Z',
   bbox: [48.10, 16.15, 48.34, 16.60],                 // Vienna
   refs: ['S1', 'S2', 'S3', 'S4', 'S7', 'CAT'],         // these lines are always taken from that date
-  trams: [],                                           // trams changed for the closure (none: the 18 to Stadion is permanent since 5 Sep 2026, the 62 is in PLANNED)
+  // tram 18: its permanent route to Stadion (since 5 Sep 2026) — current OSM data ends it at Schlachthausgasse (Dec 2026);
+  // tram 62 is in PLANNED (its diversion started in July)
+  trams: ['18'],
   stations: /wien mitte|rennweg|quartier belvedere/i,  // …and every other train that stopped on the Stammstrecke
 };
 
