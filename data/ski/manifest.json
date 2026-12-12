@@ -1,0 +1,71 @@
+{
+ "generated": "2026-12-12T07:28:51.660Z",
+ "source": "OpenStreetMap contributors (ODbL), via Overpass API",
+ "packs": [
+  {
+   "id": "noe",
+   "name": "Niederösterreich",
+   "file": "noe.json",
+   "lifts": 106,
+   "slopes": 318,
+   "bbox": [
+    47.5121,
+    14.533,
+    48.9041,
+    16.3094
+   ]
+  },
+  {
+   "id": "bgld",
+   "name": "Burgenland",
+   "file": "bgld.json",
+   "lifts": 5,
+   "slopes": 4,
+   "bbox": [
+    47.0571,
+    16.1894,
+    47.7442,
+    16.3343
+   ]
+  },
+  {
+   "id": "sbg",
+   "name": "Salzburg",
+   "file": "sbg.json",
+   "lifts": 590,
+   "slopes": 3663,
+   "bbox": [
+    46.9799,
+    12.0894,
+    47.8692,
+    13.8041
+   ]
+  },
+  {
+   "id": "tirol",
+   "name": "Tirol",
+   "file": "tirol.json",
+   "lifts": 0,
+   "slopes": 0,
+   "bbox": [
+    90,
+    180,
+    -90,
+    -180
+   ]
+  },
+  {
+   "id": "by",
+   "name": "Bayern",
+   "file": "by.json",
+   "lifts": 667,
+   "slopes": 1595,
+   "bbox": [
+    47.3363,
+    9.3136,
+    50.4696,
+    13.815
+   ]
+  }
+ ]
+}
