@@ -28,7 +28,8 @@ export function collapseTracks(groups, segments, cfg) {
       const c = cfg[groups[e[0]].c];
       if (!c) { rest.push(e); continue; }
       const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: !!c.shared, strokes: [] });
+      // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -36,7 +37,7 @@ export function collapseTracks(groups, segments, cfg) {
     for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
   }
   // two passes: the second one cleans up tracks that only became parallel after the first merge
-  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, true, f.polish));
+  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false, false, f.roads).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, true, f.polish, f.roads));
   return out;
 }
 
@@ -44,7 +45,7 @@ export function collapseTracks(groups, segments, cfg) {
 // drawn line towards them (full weight up to centre, fading out by 2 × centre) — a branch that is
 // already leaving still belongs to the line but no longer drags it sideways, so the split point stays
 // on the main line instead of drifting towards the branch.
-function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false) {
+function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false, roads = false) {
   if (!strokes.length) return [];
   let lat0 = 0, n0 = 0;
   for (const s of strokes) for (const p of s.ll) { lat0 += p[0]; n0++; }
@@ -55,7 +56,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false)
 
   // resample + tangents
   const S = strokes.map((s, id) => {
-    const pts = resample(s.ll.map(toXY), STEP);
+    const pts = resample(s.ll.map(toXY), STEP, roads);   // roads (buses): keep street corners
     return { id, pts, tan: tangents(pts), sig: s.s, len: pts.length };
   }).map(st => ({ ...st, busy: st.sig.reduce((t, [, ls]) => t + ls.length, 0) }))
     // busiest tracks first (most lines), then longest: the main line is laid down first and branches attach to it
@@ -146,9 +147,11 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false)
       }
     }
     const raw = nodes.map((nd, k) => on[k] ? [nd.x + ox[k] / on[k], nd.y + oy[k] / on[k]] : [nd.x, nd.y]);
-    // light smoothing so the averaged line does not wobble
-    const W = 3;
+    // light smoothing so the averaged line does not wobble. Roads (buses): only where tracks were merged, over ±1 node,
+    // so a single street keeps its corners exactly
+    const W = roads ? 1 : 3;
     nodes.forEach((nd, k) => {
+      if (roads && !on[k]) { nd.p = raw[k]; return; }
       const a = Math.max(0, k - W), b = Math.min(raw.length - 1, k + W);
       const w = Math.min(k - a, b - k); // symmetric window, shrinking at the ends
       let x = 0, y = 0;
@@ -677,15 +680,23 @@ function despike(pts, arm = 60, cos = -0.34) {
   return pts;
 }
 
-function resample(pts, step) {
+// keepCorners: also keep every vertex where the line turns by more than 25° (street corners), so they are not cut
+function resample(pts, step, keepCorners = false) {
   const out = [pts[0]];
   let carry = 0;
+  const turn = i => { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], [cx, cy] = pts[i + 1];
+    const u = Math.atan2(by - ay, bx - ax), v = Math.atan2(cy - by, cx - bx); let d = Math.abs(u - v); if (d > Math.PI) d = 2 * Math.PI - d; return d; };
   for (let i = 1; i < pts.length; i++) {
     const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
     const d = Math.hypot(x1 - x0, y1 - y0);
     let t = step - carry;
     while (t <= d) { out.push([x0 + (x1 - x0) * t / d, y0 + (y1 - y0) * t / d]); t += step; }
     carry = d - (t - step);
+    if (keepCorners && i < pts.length - 1 && d > 0 && turn(i) > 25 * Math.PI / 180) {
+      const q = out[out.length - 1];
+      if (Math.hypot(q[0] - x1, q[1] - y1) > 0.5) out.push([x1, y1]);
+      carry = 0;
+    }
   }
   const last = pts[pts.length - 1];
   if (Math.hypot(last[0] - out[out.length - 1][0], last[1] - out[out.length - 1][1]) > 0.5) out.push(last);

@@ -199,8 +199,9 @@ export const REROUTE_BBOX = [48.170, 16.335, 48.240, 16.520];   // Vienna's U-Ba
 // one line; all buses form one family, so lines of different colours on the same street stay side by side.
 // Trams are not listed: they keep each direction as mapped.
 export const COLLAPSE = {
-  bus:       { tol: 25, centre: 15, shared: 'road' },
-  coach:     { tol: 25, centre: 15, shared: 'road' },
+  // buses and coaches: no curve smoothing (polish) — it is made for railways and turns street corners and loops into circles
+  bus:       { tol: 25, centre: 15, shared: 'road', polish: false },
+  coach:     { tol: 25, centre: 15, shared: 'road', polish: false },
   ubahn:     { tol: 100 },
   lokalbahn: { tol: 40 },
   sbahn:     { tol: 120, centre: 20, shared: 'railway' },
