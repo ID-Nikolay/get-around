@@ -194,7 +194,10 @@ const rawTown = t => {
 };
 function townOf(t) {
   const town = rawTown(t); if (!town) return '';
-  return [...TOWNS].filter(c => town === c || town.startsWith(c + ' ')).sort((a, b) => a.length - b.length)[0] || town;
+  const t2 = [...TOWNS].filter(c => town === c || town.startsWith(c + ' ')).sort((a, b) => a.length - b.length)[0] || town;
+  // a cut-off name ("Hall in", "St.", "Bayerisch") or a stop word ("Bahnhof IN") is not a town
+  if (/^(bahnhof|hbf|hauptbahnhof)\b/i.test(t2) || /\s(in|an|am|im|bei|ob|St\.?|Sankt|Bad|Bayerisch)$|^(St\.?|Sankt|Bad|Bayerisch)$/i.test(t2)) return '';
+  return t2.replace(/\s+(Bahnhof|Bf|Hbf|Hauptbahnhof)$/i, '');
 }
 
 // The local transport system a bus or tram line belongs to, with its colour (see SYSTEMS in config.mjs).
@@ -202,6 +205,7 @@ function systemFor(cat, ref, t) {
   // a town system named in the line's name comes first ("Stadtbus Wiener Neustadt 1B" is not Vienna's 1B-style bus)
   const town = norm(t.name).replace(/\s*\([^)]*\)/g, '').match(TOWN_SYSTEM);   // without notes like "(Sommerfahrplan)"
   let name = town ? norm(town[1]).replace(/\s+\d.*$/, '') : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;   // "Stadtbus Eisenstadt 1 Georg" → "Stadtbus Eisenstadt"
+  if (name && /\s(in|an|am|im|bei|St\.?|Bayerisch|Bahnhof)$|\s(Bahnhof|Bf)\s/i.test(name) && !SYSTEM_ALIASES[name]) name = SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;   // cut-off town name
   // a town bus: short line number and both ends in the same town ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse")
   if (!name && cat === 'bus' && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(ref)) {
     const town = townOf(t);

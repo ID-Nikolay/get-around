@@ -78,7 +78,7 @@ export function endsTown(t) {
 }
 export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
-  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t))) || /^Nachtbus\b/i.test(t.name || '') },
+  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t)) && /^(|VOR|Wiener Linien)$/i.test((t.network || '').trim()) && !/verkehrsverbund|\bRVV\b|regensburg/i.test(op(t))) || /^Nachtbus\b/i.test(t.name || '') },
   { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
   { name: 'Linz AG Linien',     cat: 'tram', colour: '#c8102e', match: t => /linz ag|linz linien/i.test(op(t)) },
   { name: 'Linz AG Linien',     cat: 'bus',  colour: '#7a1f5c', match: t => /linz ag|linz linien/i.test(op(t)) },   // buses and trolleybuses
@@ -95,20 +95,9 @@ export const SYSTEMS = [
   { name: 'swa Augsburg',       cat: 'bus',  colour: '#2e7d32', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
   { name: 'WVV Würzburg',       cat: 'tram', colour: '#e2001a', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
   { name: 'WVV Würzburg',       cat: 'bus',  colour: '#00838f', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
-  { name: 'Stadtwerk Regensburg', cat: 'bus', colour: '#ad1457', match: t => /stadtwerk regensburg|regensburger verkehrsbetriebe|\bRVB\b/i.test(op(t)) },
+  { name: 'Stadtwerk Regensburg', cat: 'bus', colour: '#ad1457', match: (t, ref) => /stadtwerk regensburg|regensburger verkehrsbetriebe|\bRVB\b/i.test(op(t)) || (/regensburger verkehrsverbund|\bRVV\b/i.test(op(t)) && /^(A|D|C\d|[1-9][AB]?|1[0-3]|N[1-7])$/.test(ref) && !/,|\bRBO\b/.test(t.name || '')) },   // city lines: short number, no other town in the name
   { name: 'INVG Ingolstadt',    cat: 'bus',  colour: '#ef6c00', match: t => /\bINVG\b|ingolstädter verkehrs/i.test(op(t)) },
   { name: 'IVB Innsbruck',      cat: 'tram', colour: '#e2001a', match: t => /innsbrucker verkehrsbetriebe|\bIVB\b/i.test(op(t)) || /stubaitalbahn/i.test(t.name || '') },
-  // Bavaria
-  { name: 'MVG München',        cat: 'tram', colour: '#d6001c', match: t => /münchner verkehrsgesellschaft|\bMVG\b/i.test(op(t)) },
-  { name: 'MVG München',        cat: 'bus',  colour: '#00586a', match: t => /münchner verkehrsgesellschaft|\bMVG\b/i.test(op(t)) },
-  { name: 'VAG Nürnberg',       cat: 'tram', colour: '#c4001a', match: t => /VAG|verkehrs-aktiengesellschaft nürnberg/i.test(op(t)) },
-  { name: 'VAG Nürnberg',       cat: 'bus',  colour: '#6b2c91', match: t => /VAG|verkehrs-aktiengesellschaft nürnberg/i.test(op(t)) },
-  { name: 'swa Augsburg',       cat: 'tram', colour: '#00843d', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
-  { name: 'swa Augsburg',       cat: 'bus',  colour: '#2e7d32', match: t => /stadtwerke augsburg|\bswa\b/i.test(op(t)) },
-  { name: 'WVV Würzburg',       cat: 'tram', colour: '#e2001a', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
-  { name: 'WVV Würzburg',       cat: 'bus',  colour: '#00838f', match: t => /würzburger versorgungs|\bWVV\b|\bWSB\b/i.test(op(t)) },
-  { name: 'Stadtwerk Regensburg', cat: 'bus', colour: '#ad1457', match: t => /stadtwerk regensburg|regensburger verkehrsbetriebe|\bRVB\b/i.test(op(t)) },
-  { name: 'INVG Ingolstadt',    cat: 'bus',  colour: '#ef6c00', match: t => /\bINVG\b|ingolstädter verkehrs/i.test(op(t)) },
   { name: 'IVB Innsbruck',      cat: 'bus',  colour: '#5e35b1', match: t => /innsbrucker verkehrsbetriebe|\bIVB\b/i.test(op(t)) },
   { name: 'Salzburg AG',        cat: 'bus',  colour: '#b5121b', match: t => /salzburg ag/i.test(op(t)) },   // Obus (trolleybuses) and city buses
   { name: 'Klagenfurt Mobil',   cat: 'bus',  colour: '#00838f', match: t => /klagenfurt mobil|stadtwerke klagenfurt|\bKMG\b/i.test(op(t)) },
@@ -120,11 +109,11 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$/i;
+export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // Systems that come out under several names → one name
 export const SYSTEM_ALIASES = {
   'Stadtbus Bruck/Mur': 'Stadtbus Bruck an der Mur', 'Stadtbus Koloman-Wallisch-Platz': 'Stadtbus Bruck an der Mur',
-  'Stadtbus Schirmitzbühel': 'Stadtbus Kapfenberg', 'Stadtbus Schüttdorf ÖBB-Postbus': 'Stadtbus Zell am See',
+  'Stadtbus Schirmitzbühel': 'Stadtbus Kapfenberg', 'Münchner Linien': 'MVG München', 'Stadtbus Hall': 'Stadtbus Hall in Tirol', 'Stadtbus Hall in': 'Stadtbus Hall in Tirol', 'Stadtbus Jenbach Bahnhof': 'Stadtbus Jenbach', 'Stadtbus Schüttdorf ÖBB-Postbus': 'Stadtbus Zell am See',
 };
 // Town systems named in the line's name.
 export const TOWN_SYSTEM = /^((?:Stadtbus|Citybus|City-Bus|Ortsbus|Stadtverkehr|Stadtlinie)\s+.+?)(?:\s+Linie)?\s+\S+\s*:/i;
