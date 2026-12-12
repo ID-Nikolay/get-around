@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-12T04:08:38.269Z",
+ "generated": "2026-12-12T07:32:37.089Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -46,6 +46,11 @@
    "id": "vbg",
    "name": "Vorarlberg",
    "code": "AT-8"
+  },
+  {
+   "id": "by",
+   "name": "Bayern",
+   "code": "DE-BY"
   }
  ],
  "normalService": true,
@@ -54,101 +59,141 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 532981,
-   "routes": 500,
-   "skippedReplacement": 14,
-   "segments": 1200,
-   "stations": 2203
+   "bytes": 564781,
+   "routes": 505,
+   "skippedReplacement": 16,
+   "segments": 1229,
+   "stations": 2251
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 602068,
+   "bytes": 681624,
    "routes": 1057,
    "skippedReplacement": 10,
-   "segments": 3028,
-   "stations": 3003
+   "segments": 3875,
+   "stations": 3039
   },
   {
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1668979,
+   "bytes": 1644274,
    "routes": 4812,
    "skippedReplacement": 7,
-   "segments": 7311,
+   "segments": 7287,
    "stations": 7848
   },
   {
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 235145,
+   "bytes": 237299,
    "routes": 471,
    "skippedReplacement": 0,
-   "segments": 1060,
+   "segments": 1171,
    "stations": 1092
   },
   {
    "id": "bus-ooe",
    "label": "Bus — Oberösterreich",
    "file": "bus-ooe.json",
-   "bytes": 1044589,
+   "bytes": 1077139,
    "routes": 1326,
    "skippedReplacement": 17,
-   "segments": 4776,
-   "stations": 4539
+   "segments": 5081,
+   "stations": 4553
   },
   {
    "id": "bus-stmk",
    "label": "Bus — Steiermark",
    "file": "bus-stmk.json",
-   "bytes": 1093576,
+   "bytes": 1086153,
    "routes": 1727,
    "skippedReplacement": 0,
-   "segments": 4157,
-   "stations": 5536
+   "segments": 4161,
+   "stations": 5538
   },
   {
    "id": "bus-ktn",
    "label": "Bus — Kärnten",
    "file": "bus-ktn.json",
-   "bytes": 491122,
+   "bytes": 534691,
    "routes": 725,
    "skippedReplacement": 4,
-   "segments": 1719,
-   "stations": 2381
+   "segments": 2051,
+   "stations": 2406
   },
   {
    "id": "bus-sbg",
    "label": "Bus — Salzburg",
    "file": "bus-sbg.json",
-   "bytes": 431723,
+   "bytes": 443735,
    "routes": 375,
    "skippedReplacement": 0,
-   "segments": 1577,
-   "stations": 2304
+   "segments": 1793,
+   "stations": 2306
   },
   {
    "id": "bus-tirol",
    "label": "Bus — Tirol",
    "file": "bus-tirol.json",
-   "bytes": 705783,
+   "bytes": 736210,
    "routes": 891,
    "skippedReplacement": 0,
-   "segments": 2988,
-   "stations": 3240
+   "segments": 3276,
+   "stations": 3245
   },
   {
    "id": "bus-vbg",
    "label": "Bus — Vorarlberg",
    "file": "bus-vbg.json",
-   "bytes": 352332,
+   "bytes": 362540,
    "routes": 445,
    "skippedReplacement": 0,
-   "segments": 1558,
-   "stations": 1894
+   "segments": 1552,
+   "stations": 1906
+  },
+  {
+   "id": "bus-by-obb",
+   "label": "Bus — Oberbayern",
+   "file": "bus-by-obb.json",
+   "bytes": 2405751,
+   "routes": 6691,
+   "skippedReplacement": 15,
+   "segments": 13732,
+   "stations": 11094
+  },
+  {
+   "id": "bus-by-ndb",
+   "label": "Bus — Niederbayern",
+   "file": "bus-by-ndb.json",
+   "bytes": 1130214,
+   "routes": 1527,
+   "skippedReplacement": 2,
+   "segments": 5368,
+   "stations": 5323
+  },
+  {
+   "id": "bus-by-opf",
+   "label": "Bus — Oberpfalz",
+   "file": "bus-by-opf.json",
+   "bytes": 523591,
+   "routes": 975,
+   "skippedReplacement": 0,
+   "segments": 2234,
+   "stations": 2773
+  },
+  {
+   "id": "bus-by-ofr",
+   "label": "Bus — Oberfranken",
+   "file": "bus-by-ofr.json",
+   "bytes": 469006,
+   "routes": 1096,
+   "skippedReplacement": 3,
+   "segments": 2607,
+   "stations": 1634
   }
  ],
  "planned": [
@@ -171,14 +216,14 @@
   }
  ],
  "reroutes": [
-  "U2 Seestadt – Matzleinsdorfer Platz (5 new stops)",
-  "U5 Karlsplatz – Frankhplatz (5 new stops)"
+  "U2 Seestadt – Wienerberg (7 new stops, 1 straight)",
+  "U5 Karlsplatz – Hernals (9 new stops, 2 straight)"
  ],
  "preClosure": {
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 2772,
+ "lines": 4623,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
