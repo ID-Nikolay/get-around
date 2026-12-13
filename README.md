@@ -39,3 +39,7 @@ Add the state to `STATES` in `scripts/config.mjs` (e.g. `{ code: 'AT-4', id: 'oo
 ## Data
 
 Map data © OpenStreetMap contributors, available under the ODbL. Background map: OpenStreetMap (shown in grey).
+
+## Licence
+
+The code is under the [MIT License](LICENSE). Map and line data © OpenStreetMap contributors (ODbL); departures and journeys via [Transitous](https://transitous.org/sources/) and its data sources.
