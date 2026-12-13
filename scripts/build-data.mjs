@@ -15,6 +15,7 @@
 //    (collapse.mjs). Trams and buses keep each direction as mapped.
 
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
@@ -76,8 +77,9 @@ node["name"~"${names}"](${REROUTE_BBOX.join(',')});
 out;`;
 }
 // bus downloads: one per state, or per part of a big state (Bavaria: per Regierungsbezirk, admin_level 5)
-const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, area: `area["boundary"="administrative"]["admin_level"="5"]["name"="${p.name}"]->.a;` }))
-  : [{ id: s.id, name: s.name, area: areaOf([s.code]) }]);
+// (Baden-Württemberg's are named "Regierungsbezirk Stuttgart" etc. in OSM)
+const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, area: `area["boundary"="administrative"]["admin_level"="5"]["name"~"^(Regierungsbezirk )?${p.name}$"]->.a;` }))
+  : [{ id: s.id, name: s.name, own: !!s.ownColours, area: areaOf([s.code]) }]);
 for (const s of BUS_UNITS) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${s.area}
@@ -91,8 +93,20 @@ out qt;`;
 
 async function overpass(name, q) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
+  // a download of exactly this query from the last REUSE_HOURS (default 24) is reused: a rebuild after a change to the
+  // rules does not ask the busy servers again (the weekly scheduled run sets REUSE_HOURS=0 and downloads everything)
+  const hash = crypto.createHash('sha1').update(q).digest('hex');
+  const saved = path.join(RAW, `${name}.json`), savedHash = path.join(RAW, `${name}.sha1`);
+  const reuseMs = Number(process.env.REUSE_HOURS ?? 24) * 3600e3;
+  if (reuseMs > 0 && fs.existsSync(saved) && fs.existsSync(savedHash) && fs.readFileSync(savedHash, 'utf8') === hash && Date.now() - fs.statSync(saved).mtimeMs < reuseMs) {
+    console.log(`[${name}] using the download from ${fs.statSync(saved).mtime.toISOString()} (same query)`);
+    return JSON.parse(fs.readFileSync(saved, 'utf8'));
+  }
   let lastErr;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  // with a saved copy to fall back on, give up on busy servers sooner (2 rounds instead of 4): failed downloads take most
+  // of the build's time, and GitHub stops a build after 6 hours
+  const rounds = fs.existsSync(saved) ? 2 : 4;
+  for (let attempt = 0; attempt < rounds; attempt++) {
     for (const url of OVERPASS_ENDPOINTS) {
       try {
         console.log(`[${name}] querying ${url} …`);
@@ -109,13 +123,14 @@ async function overpass(name, q) {
         if (!json.elements?.length) throw new Error('empty result');
         console.log(`[${name}] ${(txt.length / 1e6).toFixed(1)} MB, ${json.elements.length} elements in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
         fs.mkdirSync(RAW, { recursive: true });
-        fs.writeFileSync(path.join(RAW, `${name}.json`), txt);
+        fs.writeFileSync(saved, txt); fs.writeFileSync(savedHash, hash);
         return json;
       } catch (e) {
         lastErr = e;
         console.warn(`[${name}] ${url} failed: ${e.message}`);
       }
     }
+    if (attempt === rounds - 1) break;
     console.log(`[${name}] waiting before retry ${attempt + 2} …`);
     await sleep(60000 * (attempt + 1));
   }
@@ -138,6 +153,8 @@ function classify(t) {
   const ref = norm(t.ref);
   const name = norm(t.name);
   if (/^U\s?\d$/i.test(ref)) return { cat: 'ubahn', ref: ref.replace(/\s/g, '').toUpperCase() };
+  // Stuttgart Stadtbahn U12, U14 … (light rail with U numbers, like its U1–U9)
+  if (/^U\s?\d{2}$/i.test(ref) && (route === 'light_rail' || route === 'subway')) return { cat: 'ubahn', ref: ref.replace(/\s/g, '').toUpperCase() };
   if (/^CAT$/i.test(ref) || /city ?airport ?train/i.test(`${name} ${t.operator || ''}`)) return { cat: 'airport', ref: 'CAT' };
   if (route === 'subway') return { cat: 'ubahn', ref: ref || name };
   // buses first: Wiener Lokalbahnen also runs bus lines (e.g. 450), which are buses, not the Badner Bahn
@@ -147,6 +164,7 @@ function classify(t) {
     return { cat: coach?.match?.(t, ref || name) ? 'coach' : 'bus', ref: ref || name };
   }
   if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lokalbahn', ref: 'WLB' };
+  if (route === 'light_rail' && /^S\s?\d+[a-z]?$/i.test(ref)) return { cat: 'sbahn', ref: ref.replace(/\s/g, '').toUpperCase() };   // Karlsruhe Stadtbahn S1, S5 …
   if (route === 'light_rail') return { cat: 'lokalbahn', ref: ref || name };
   if (route === 'tram') return { cat: 'tram', ref: ref || name };
   if (route === 'bus' || route === 'trolleybus') return { cat: 'bus', ref: ref || name };
@@ -221,17 +239,25 @@ function systemFor(cat, ref, t) {
   return { name, colour: SYSTEM_PALETTE[h % SYSTEM_PALETTE.length] };
 }
 
+// relations downloaded for a state with ownColours (see STATES)
+const OWN_COLOURS = new Set();
+// a route's colour tag as #rrggbb, or null (no tag, unknown name, white)
+function osmColour(t) {
+  let c = norm(t.colour).toLowerCase();
+  const named = { red: '#d2232a', blue: '#1f5aa6', green: '#319f49', yellow: '#f2c200', orange: '#ee7d00', purple: '#8e3f97', brown: '#8b5a2b', black: '#222222', grey: '#777777', gray: '#777777' };
+  if (named[c]) c = named[c];
+  if (/^#[0-9a-f]{3}$/.test(c)) c = '#' + [...c.slice(1)].map(x => x + x).join('');
+  return /^#[0-9a-f]{6}$/.test(c) && c !== '#ffffff' ? c : null;
+}
+
 function colourFor(cat, ref, t) {
   if (cat === 'bus' || cat === 'tram' || cat === 'coach') return systemFor(cat, ref, t).colour;   // one colour per system
   if (cat === 'rail') return HIGH_SPEED.match.test(ref) ? HIGH_SPEED.colour : CATEGORIES.rail.colour; // combined network
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref] && /wiener linien|VOR/i.test(`${t.operator || ''} ${t.network || ''}`)) return UBAHN_COLOURS[ref];   // Vienna only
   if (cat === 'sbahn' && SBAHN_COLOURS[ref] && /VOR|ÖBB|OEBB/i.test(`${t.network || ''} ${t.operator || ''}`)) return SBAHN_COLOURS[ref];   // Vienna region S-Bahn
-  let c = norm(t.colour).toLowerCase();
-  const named = { red: '#d2232a', blue: '#1f5aa6', green: '#319f49', yellow: '#f2c200', orange: '#ee7d00', purple: '#8e3f97', brown: '#8b5a2b', black: '#222222', grey: '#777777', gray: '#777777' };
-  if (named[c]) c = named[c];
-  if (/^#[0-9a-f]{3}$/.test(c)) c = '#' + [...c.slice(1)].map(x => x + x).join('');
-  if (/^#[0-9a-f]{6}$/.test(c) && c !== '#ffffff') return c;
+  const c = osmColour(t);
+  if (c) return c;
   if (cat === 'bus' && /^N/i.test(ref)) return '#2d2a6e'; // night buses
   return CATEGORIES[cat].colour;
 }
@@ -270,9 +296,10 @@ const rank = { ubahn: 6, sbahn: 5, airport: 5, rail: 4, lokalbahn: 3, tram: 2, b
 function lineFor(rel) {
   const t = rel.tags || {};
   const { cat, ref } = classify(t);
-  const col = colourFor(cat, ref, t);
+  // states with ownColours (Baden-Württemberg): bus and tram lines in their own OSM colour, if they have one
+  const col = (OWN_COLOURS.has(rel.id) && (cat === 'bus' || cat === 'tram') && osmColour(t)) || colourFor(cat, ref, t);
   // bus and tram lines of different systems are different lines even with the same number (Wiener Neustadt 6 ≠ St. Pölten LUP 6)
-  const city = cat === 'ubahn' ? (/münchen|mvg|swm/i.test(`${t.operator} ${t.network}`) ? 'muc|' : /nürnberg|vag|vgn/i.test(`${t.operator} ${t.network}`) ? 'nue|' : '') : '';
+  const city = cat === 'ubahn' ? (/münchen|mvg|swm/i.test(`${t.operator} ${t.network}`) ? 'muc|' : /nürnberg|vag|vgn/i.test(`${t.operator} ${t.network}`) ? 'nue|' : /stuttgart|ssb|vvs/i.test(`${t.operator} ${t.network}`) ? 'str|' : '') : '';
   const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${city}${t.network || ''}|${cat === 'bus' || cat === 'tram' || cat === 'coach' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
   if (!lineIndex.has(key)) {
     lineIndex.set(key, lines.length);
@@ -854,7 +881,9 @@ let railJson;
   for (const [i, s] of STATES.entries()) {
     if (FROM && !fs.existsSync(path.join(FROM, `rail-${s.id}.json`))) { missing.push(s); continue; }
     if (!FROM && i) await sleep(30000);
-    try { add(await overpass(`rail-${s.id}`, queries[`rail-${s.id}`])); }
+    try { const j = await overpass(`rail-${s.id}`, queries[`rail-${s.id}`]);
+      if (s.ownColours) for (const e of j.elements) if (e.type === 'relation' && !seen.has('relation/' + e.id)) OWN_COLOURS.add(e.id);   // not already from an earlier state
+      add(j); }
     catch (e) { console.warn(`::warning::Rail data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}).`); missing.push(s); }
   }
   // states without their own download: use the older all-states download (before rail was split by state), if there is one
@@ -901,6 +930,7 @@ for (const s of BUS_UNITS) {
   let j;
   try { j = await overpass(`bus-${s.id}`, queries[`bus-${s.id}`]); }
   catch (e) { console.warn(`::warning::Bus data for ${s.name} could not be downloaded (${e.message}); skipped this time, it will be added on the next successful run.`); continue; }
+  if (s.own) for (const e of j.elements) if (e.type === 'relation' && !seenBus.has(e.id)) OWN_COLOURS.add(e.id);
   const p = buildPack(j, rel => { if (seenBus.has(rel.id)) return false; seenBus.add(rel.id); return true; });
   packs.push({ id: `bus-${s.id}`, label: `Bus — ${s.name}`, ...p });
 }

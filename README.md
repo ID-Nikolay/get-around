@@ -1,6 +1,6 @@
 # Get Around
 
-An interactive map of the public transport network — trains, S-Bahn, U-Bahn, Lokalbahn, trams and buses — covering **all of Austria** (all nine states) **and Bavaria** (buses downloaded per Regierungsbezirk).
+An interactive map of the public transport network — trains, S-Bahn, U-Bahn, Lokalbahn, trams and buses — covering **all of Austria** (all nine states), **Bavaria** and **Baden-Württemberg** (buses downloaded per Regierungsbezirk). Baden-Württemberg's bus and tram lines keep their own colours from OpenStreetMap; the Stuttgart Stadtbahn (U1–U34) is shown as U-Bahn, the Karlsruhe Stadtbahn (S1–S81) as S-Bahn. More neighbouring regions: #24.
 
 ## What the map shows
 
@@ -19,7 +19,7 @@ An interactive map of the public transport network — trains, S-Bahn, U-Bahn, L
 - **Planned extensions.** Lines that will be lengthened along existing tracks are drawn as planned (`EXTENSIONS` in `scripts/config.mjs`). The **S45** runs on from Handelskai along the Donauuferbahn to **Praterkai** (ÖBB, 2030s), with the new stops **Wien Mexikoplatz** (at the Reichsbrücke, one interchange with U1 Vorgartenstraße), **Wien Donaumarina** (U2) and Wien Praterkai (S80). The build follows the shortest railway path between the ends and places each new stop where its street crosses the track or next to the station it connects to.
 - **U2xU5.** The U-Bahn is drawn as after both stages of U2xU5 (`REROUTES` in `scripts/config.mjs`): the **U2** runs Seestadt – Schottentor – Rathaus – Neubaugasse (U3) – Pilgramgasse (U4) – Reinprechtsdorfer Straße – Matzleinsdorfer Platz – Gußriegelstraße – Wienerberg, the new **U5** Karlsplatz – Museumsquartier – Volkstheater – Rathaus – Frankhplatz – Arne-Karlsson-Park – Michelbeuern-AKH (U6) – Elterleinplatz – Hernals (S45) (both stages). New stretches follow the tunnels mapped in OpenStreetMap (in use or under construction); where none is mapped yet they are drawn straight between the stations.
 - **Departures and journey planner.** Clicking a station shows its next departures (real-time delays where available); the *Route* box finds journeys between two addresses or stops, lists the options with lines, changes and times, and draws the chosen one on the map. Both use [Transitous](https://transitous.org) (free for open-source, non-commercial apps; `journey.js` keeps the service in one adapter so it can be swapped, see #22).
-- **Ski lifts & slopes** (layer, off by default, from zoom 11): every lift (gondola, chairlift, drag lift …) and downhill slope in Austria and Bavaria, slopes in blue/red/black, ski routes dashed orange. Built by its own workflow (`scripts-ski/build-ski.mjs`, `.github/workflows/build-ski.yml`, every Tuesday) into `data/ski/`.
+- **Ski lifts & slopes** (layer, off by default, from zoom 11): every lift (gondola, chairlift, drag lift …) and downhill slope in Austria, Bavaria and Baden-Württemberg, slopes in blue/red/black, ski routes dashed orange. Built by its own workflow (`scripts-ski/build-ski.mjs`, `.github/workflows/build-ski.yml`, every Tuesday) into `data/ski/`.
 - **City Airport Train (CAT)** Wien Mitte – Flughafen Wien is its own line and layer, in CAT green.
 
 ## How it works

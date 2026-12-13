@@ -1,5 +1,5 @@
 // Get Around — map app
-{
+// No wrapping block: ski.js and journey.js use this file's globals (map, $, esc, store, lines, cats, showStation …).
 const CAT_ORDER = ['coach', 'bus', 'tram', 'lokalbahn', 'rail', 'airport', 'sbahn', 'ubahn']; // bottom → top
 const CAT_DEFAULT = { coach: false, bus: false, tram: true, lokalbahn: true, rail: true, airport: true, sbahn: true, ubahn: true };
 const CAT_MINZOOM = { coach: 9, bus: 12, tram: 11, lokalbahn: 8, rail: 7, airport: 8, sbahn: 8, ubahn: 10 };
@@ -742,4 +742,3 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
     setStatus('No network data yet. Run the "Build network data" workflow in the GitHub Actions tab, then reload.');
   }
 })();
-}

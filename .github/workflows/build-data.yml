@@ -32,6 +32,9 @@ jobs:
           restore-keys: overpass-
       - name: Download OpenStreetMap routes and build map data
         run: node --max-old-space-size=12000 scripts/build-data.mjs
+        env:
+          # the weekly run downloads everything fresh; a rebuild after a change reuses downloads of the last 24 h
+          REUSE_HOURS: ${{ github.event_name == 'schedule' && '0' || '24' }}
       - name: Keep downloaded OpenStreetMap data for the next run
         if: success()
         uses: actions/cache/save@v4

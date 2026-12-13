@@ -15,11 +15,15 @@ export const STATES = [
     { id: 'by-obb', name: 'Oberbayern' }, { id: 'by-ndb', name: 'Niederbayern' }, { id: 'by-opf', name: 'Oberpfalz' },
     { id: 'by-ofr', name: 'Oberfranken' }, { id: 'by-mfr', name: 'Mittelfranken' }, { id: 'by-ufr', name: 'Unterfranken' },
     { id: 'by-swb', name: 'Schwaben' } ] },
+  // Baden-Württemberg (#24, first neighbouring region): ownColours — its bus and tram lines keep their colours from
+  // OpenStreetMap instead of one colour per system (decision 13.12.2026)
+  { code: 'DE-BW', id: 'bw', name: 'Baden-Württemberg', ownColours: true, busParts: [
+    { id: 'bw-s', name: 'Stuttgart' }, { id: 'bw-ka', name: 'Karlsruhe' }, { id: 'bw-fr', name: 'Freiburg' }, { id: 'bw-tue', name: 'Tübingen' } ] },
 ];
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
 // routes that leave the covered states (e.g. Railjets to Munich or Budapest).
-export const BBOX = [46.35, 8.95, 50.60, 17.20];    // all of Austria and Bavaria (north to Hof/Aschaffenburg)
+export const BBOX = [46.35, 7.45, 50.60, 17.20];    // all of Austria, Bavaria and Baden-Württemberg (west to the Rhine)
 
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',

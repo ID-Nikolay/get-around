@@ -37,21 +37,46 @@ async function download(s) {
   const seen = new Set(), elements = [];
   for (const [k, bb] of PARTS[s.id].entries()) {
     if (k && !FROM) await sleep(20000);
-    // a part downloaded in the last 7 days is reused (saves asking the busy servers again for what we already have)
-    const saved = path.join(RAW, `ski-${s.id}-${k + 1}.json`);
-    const fresh = !FROM && fs.existsSync(saved) && Date.now() - fs.statSync(saved).mtimeMs < 7 * 864e5 && process.env.FRESH !== '1';
-    const j = fresh ? JSON.parse(fs.readFileSync(saved, 'utf8')) : await overpass(`ski-${s.id}-${k + 1}`, query(s, bb), true);
-    if (fresh) console.log(`[ski-${s.id}-${k + 1}] using the download from ${new Date(fs.statSync(saved).mtimeMs).toISOString().slice(0, 10)}`);
-    for (const e of j.elements) if (!seen.has(e.type + e.id)) { seen.add(e.type + e.id); elements.push(e); }
+    for (const e of (await part(s, `ski-${s.id}-${k + 1}`, bb, 0)).elements) if (!seen.has(e.type + e.id)) { seen.add(e.type + e.id); elements.push(e); }
   }
   if (!elements.length) throw new Error('empty result');
   return { elements };
 }
+// one box of a state. A box that keeps timing out (Steiermark around Eisenerz/Hochschwab) is split into four smaller
+// boxes, and those again if needed (up to 2 times), instead of skipping the whole state.
+async function part(s, name, bb, depth) {
+  // a box downloaded in the last 7 days is reused (saves asking the busy servers again for what we already have)
+  const saved = path.join(RAW, `${name}.json`);
+  if (!FROM && fs.existsSync(saved) && Date.now() - fs.statSync(saved).mtimeMs < 7 * 864e5 && process.env.FRESH !== '1') {
+    console.log(`[${name}] using the download from ${new Date(fs.statSync(saved).mtimeMs).toISOString().slice(0, 10)}`);
+    return JSON.parse(fs.readFileSync(saved, 'utf8'));
+  }
+  if (FROM && fs.existsSync(path.join(FROM, `${name}.json`))) return overpass(name, query(s, bb), true);
+  try { return await overpass(name, query(s, bb), true, depth < 2 ? 1 : 3, depth < 2); }
+  catch (e) {
+    if (depth >= 2) throw e;
+    console.warn(`[${name}] failed (${e.message.slice(0, 60)}); splitting it into 4 smaller boxes`);
+    const [a0, o0, a1, o1] = bb, am = +((a0 + a1) / 2).toFixed(3), om = +((o0 + o1) / 2).toFixed(3);
+    const out = [];
+    try {
+      for (const [i, sub] of [[a0, o0, am, om], [a0, om, am, o1], [am, o0, a1, om], [am, om, a1, o1]].entries()) {
+        if (!FROM) await sleep(20000);
+        out.push(...(await part(s, `${name}-${i + 1}`, sub, depth + 1)).elements);
+      }
+    } catch (e2) {   // the smaller boxes failed too: the last download of the whole box, if there is one
+      if (fs.existsSync(saved)) { console.warn(`::warning::[${name}] Overpass unavailable; using the last download.`); return JSON.parse(fs.readFileSync(saved, 'utf8')); }
+      throw e2;
+    }
+    if (!FROM) { fs.mkdirSync(RAW, { recursive: true }); fs.writeFileSync(saved, JSON.stringify({ elements: out })); }   // reused next time like a normal box
+    return { elements: out };
+  }
+}
 
-async function overpass(name, q, part = false) {
+// rounds: how often all servers are tried; noCache: fail instead of falling back to an old download (the box is split then)
+async function overpass(name, q, part = false, rounds = 3, noCache = false) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < rounds; attempt++) {
     for (const url of OVERPASS_ENDPOINTS) {
       try {
         console.log(`[${name}] querying ${url} …`);
@@ -66,10 +91,10 @@ async function overpass(name, q, part = false) {
         return json;
       } catch (e) { lastErr = e; console.warn(`[${name}] ${url} failed: ${e.message.slice(0, 160)}`); }
     }
-    await sleep(60000 * (attempt + 1));
+    if (attempt < rounds - 1) await sleep(60000 * (attempt + 1));
   }
   const cached = path.join(RAW, `${name}.json`);
-  if (fs.existsSync(cached)) { console.warn(`::warning::[${name}] Overpass unavailable (${lastErr?.message.slice(0, 80)}); using the last download.`); return JSON.parse(fs.readFileSync(cached, 'utf8')); }
+  if (!noCache && fs.existsSync(cached)) { console.warn(`::warning::[${name}] Overpass unavailable (${lastErr?.message.slice(0, 80)}); using the last download.`); return JSON.parse(fs.readFileSync(cached, 'utf8')); }
   throw lastErr;
 }
 
