@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-12T21:17:32.671Z",
+ "generated": "2026-12-13T08:01:13.783Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -51,6 +51,11 @@
    "id": "by",
    "name": "Bayern",
    "code": "DE-BY"
+  },
+  {
+   "id": "bw",
+   "name": "Baden-Württemberg",
+   "code": "DE-BW"
   }
  ],
  "normalService": true,
@@ -59,11 +64,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 948354,
+   "bytes": 956686,
    "routes": 1077,
    "skippedReplacement": 19,
-   "segments": 2134,
-   "stations": 3893
+   "segments": 2201,
+   "stations": 3904
   },
   {
    "id": "bus-wien",
@@ -224,6 +229,26 @@
    "skippedReplacement": 3,
    "segments": 4244,
    "stations": 3460
+  },
+  {
+   "id": "bus-bw-s",
+   "label": "Bus — Stuttgart",
+   "file": "bus-bw-s.json",
+   "bytes": 1556329,
+   "routes": 2143,
+   "skippedReplacement": 1,
+   "segments": 9128,
+   "stations": 6469
+  },
+  {
+   "id": "bus-bw-tue",
+   "label": "Bus — Tübingen",
+   "file": "bus-bw-tue.json",
+   "bytes": 879418,
+   "routes": 1111,
+   "skippedReplacement": 0,
+   "segments": 4034,
+   "stations": 4133
   }
  ],
  "planned": [
@@ -247,13 +272,13 @@
  ],
  "reroutes": [
   "U2 Seestadt – Wienerberg City (7 new stops, 1 straight)",
-  "U5 Karlsplatz – Hernals (9 new stops)"
+  "U5 Karlsplatz – Hernals (9 new stops, 1 straight)"
  ],
  "preClosure": {
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 5708,
+ "lines": 6849,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
