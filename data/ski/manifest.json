@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-13T02:30:50.109Z",
+ "generated": "2026-12-13T08:00:50.458Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -117,6 +117,19 @@
     9.3136,
     50.4696,
     13.815
+   ]
+  },
+  {
+   "id": "bw",
+   "name": "Baden-Württemberg",
+   "file": "bw.json",
+   "lifts": 422,
+   "slopes": 902,
+   "bbox": [
+    47.6072,
+    7.7777,
+    49.464,
+    10.3918
    ]
   }
  ]
