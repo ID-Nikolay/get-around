@@ -66,7 +66,12 @@ async function loadPack(id) {
   const pack = { id, groups: raw.groups, segments: raw.segments.map(s => ({ ll: decode(s.p), s: s.s })), stations: raw.stations };
   packs.set(id, pack);
   prepareSegments(pack);
-  pack.segments.forEach(seg => { seg.pack = pack; seg.lines = new Set(seg.s.flatMap(([, ls]) => ls)); });
+  pack.segments.forEach(seg => {
+    seg.pack = pack; seg.lines = new Set(seg.s.flatMap(([, ls]) => ls));
+    let a0 = 90, o0 = 180, a1 = -90, o1 = -180;
+    for (const [a, o] of seg.ll) { if (a < a0) a0 = a; if (a > a1) a1 = a; if (o < o0) o0 = o; if (o > o1) o1 = o; }
+    seg.bb = [a0, o0, a1, o1];
+  });
   indexSegments(pack);
   mergeStations(pack);
   projEpoch++;
@@ -630,17 +635,44 @@ map.on('click', () => { $('#info').hidden = true; });
 
 // ---------- layer list ----------
 function renderLayerList() {
-  const counts = {}; lines.forEach(l => counts[l.c] = (counts[l.c] || 0) + 1);
-  $('#layers').innerHTML = CAT_ORDER.slice().reverse().filter(c => cats[c]).map(c => `<li><label><input type="checkbox" data-cat="${c}" ${enabled[c] ? 'checked' : ''}><span class="sw" style="background:${esc(cats[c].colour)}"></span>${esc(cats[c].label)}</label><span class="count">${c === 'rail' ? (counts[c] || 0) + ' services' : (counts[c] || 0) + ' lines'}</span></li>`).join('');
+  $('#layers').innerHTML = CAT_ORDER.slice().reverse().filter(c => cats[c]).map(c => `<li><label><input type="checkbox" data-cat="${c}" ${enabled[c] ? 'checked' : ''}><span class="sw" style="background:${esc(cats[c].colour)}"></span>${esc(cats[c].label)}</label><span class="count" data-count="${c}"></span></li>`).join('');
+  updateCounts();
   document.querySelectorAll('[data-cat]').forEach(cb => cb.onchange = async () => {
     enabled[cb.dataset.cat] = cb.checked; store.set('enabled', enabled);
     if ((cb.dataset.cat === 'bus' || cb.dataset.cat === 'coach') && cb.checked) await loadBuses();   // coaches are in the bus files
     restyle.sig = null; restyle();
   });
 }
+// line counts in the layer list: only lines that run inside the part of the map on screen
+// (zoomed into Vienna: its 6 U-Bahn lines; zoomed out: everything). Buses count once their data is loaded.
+function updateCounts() {
+  if (!lines.length) return;
+  const b = map.getBounds(), A0 = b.getSouth(), O0 = b.getWest(), A1 = b.getNorth(), O1 = b.getEast();
+  const inView = new Set();
+  const loaded = new Set();
+  for (const pack of packs.values()) {
+    pack.groups.forEach(g => loaded.add(g.c));
+    for (const seg of pack.segments) {
+      const [a0, o0, a1, o1] = seg.bb;
+      if (a1 < A0 || a0 > A1 || o1 < O0 || o0 > O1) continue;
+      let hit = a0 >= A0 && a1 <= A1 && o0 >= O0 && o1 <= O1;   // whole segment on screen
+      for (let k = 0; !hit && k < seg.ll.length - 1; k++) {   // else: does any piece of it cross the screen?
+        const [p, q] = [seg.ll[k], seg.ll[k + 1]];
+        hit = Math.max(p[0], q[0]) >= A0 && Math.min(p[0], q[0]) <= A1 && Math.max(p[1], q[1]) >= O0 && Math.min(p[1], q[1]) <= O1;
+      }
+      if (hit) for (const li of seg.lines) inView.add(li);
+    }
+  }
+  const counts = {}; for (const li of inView) { const c = lines[li]?.c; if (c) counts[c] = (counts[c] || 0) + 1; }
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const c = el.dataset.count, n = counts[c] || 0;
+    el.textContent = loaded.has(c) || n ? `${n.toLocaleString('de-AT')} ${c === 'rail' ? (n === 1 ? 'service' : 'services') : (n === 1 ? 'line' : 'lines')}` : '';
+  });
+}
 async function loadBuses() {
   const ids = manifest.packs.filter(p => p.id.startsWith('bus-')).map(p => p.id);
   for (const id of ids) await loadPack(id);
+  updateCounts();
   setStatus(statusText());
 }
 
@@ -687,7 +719,7 @@ $('#collapse').onclick = () => { const p = $('#panel'); p.classList.toggle('coll
 document.querySelectorAll('[data-base]').forEach(b => b.onclick = () => setBase(b.dataset.base));
 setBase(store.get('base', 'light'));
 map.on('zoomend', restyle);
-map.on('moveend', () => { drawStations(); const c = map.getCenter(); store.set('view', [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]); });
+map.on('moveend', () => { drawStations(); updateCounts(); const c = map.getCenter(); store.set('view', [+c.lat.toFixed(4), +c.lng.toFixed(4), map.getZoom()]); });
 if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapsed');
 
 // ---------- start ----------
@@ -702,6 +734,7 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
     renderLayerList();
     await loadPack('rail');
     if (enabled.bus || enabled.coach) await loadBuses();
+    updateCounts();
     restyle.sig = null; restyle();
     setStatus(statusText());
   } catch (err) {
