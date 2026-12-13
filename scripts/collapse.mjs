@@ -10,7 +10,7 @@
 //   collapseTracks(groups, segments, cfg)
 //     groups   [{c: category, col}]
 //     segments [{ll: [[lat, lon], …], s: [[group, [line, …]], …]}]
-//     cfg      { category: { tol: metres, shared?: 'family' } }   — see COLLAPSE in config.mjs
+//     cfg      { category: { tol: metres, shared?: 'family', join?: metres } }   — see COLLAPSE in config.mjs
 //   → new segments in the same shape.
 
 const R = 6371000, K = Math.PI / 180;
@@ -29,7 +29,7 @@ export function collapseTracks(groups, segments, cfg) {
       if (!c) { rest.push(e); continue; }
       const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
       // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, strokes: [] });
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, join: c.join ? { key: groups[e[0]].c, tol: c.join } : null, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -37,7 +37,16 @@ export function collapseTracks(groups, segments, cfg) {
     for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
   }
   // two passes: the second one cleans up tracks that only became parallel after the first merge
-  for (const f of fams.values()) out.push(...collapseFamily(collapseFamily(f.strokes, f.tol, f.centre, false, false, f.roads).map(x => ({ ll: x.ll, s: x.s })), f.tol, f.centre, f.tidy, f.polish, f.roads));   // tidy: false → no curves drawn at branches (buses)
+  const twice = (strokes, tol, centre, tidy, polish, roads) =>
+    collapseFamily(collapseFamily(strokes, tol, centre, false, false, roads).map(x => ({ ll: x.ll, s: x.s })), tol, centre, tidy, polish, roads);
+  const joins = new Map();   // join: lines collapsed on their own first, then lines of one category on the same track joined
+  for (const f of fams.values()) {
+    const res = twice(f.strokes, f.tol, f.centre, f.tidy, f.polish, f.roads);   // tidy: false → no curves drawn at branches (buses)
+    if (!f.join) { out.push(...res); continue; }
+    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, strokes: [] });
+    joins.get(f.join.key).strokes.push(...res.map(x => ({ ll: x.ll, s: x.s })));
+  }
+  for (const j of joins.values()) out.push(...twice(j.strokes, j.tol, j.tol, true, false, false));
   return out;
 }
 

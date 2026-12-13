@@ -222,8 +222,11 @@ export const REROUTE_BBOX = [48.170, 16.305, 48.240, 16.520];   // Vienna's U-Ba
 // Metro and commuter lines are drawn as ONE line: OpenStreetMap's separate tracks (one per direction,
 // several in stations) are merged into a centre line. tol = how far apart (metres) parallel tracks may be.
 // shared: categories with the same value merge with each other (they run on the same railway tracks);
-// without it, a line only merges with tracks of its own colour (the U-Bahn lines never share track).
+// without it, a line only merges with tracks of its own colour.
 // centre: only tracks within this distance pull the drawn line sideways (keeps split points on the main line).
+// join (U-Bahn): each line is first merged on its own (so one line's tracks far apart in a station, e.g. Munich
+// Marienplatz – Odeonsplatz, are one line), then lines whose centre lines run within `join` metres share one stroke
+// and are drawn side by side like the S-Bahn (Munich U3/U6, U1/U2, U4/U5; Nuremberg U2/U3).
 // Railway tracks up to 120 m apart are merged, so the S-Bahn stays one line through wide stations (Hauptbahnhof).
 // Buses: both directions of a line (separate roads, carriageways or one-way pairs up to 25 m apart) are drawn as
 // one line; all buses form one family, so lines of different colours on the same street stay side by side.
@@ -233,7 +236,7 @@ export const COLLAPSE = {
   // for railways and cut street corners; buses keep their streets exactly, only the two directions are merged
   bus:       { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
   coach:     { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
-  ubahn:     { tol: 100 },
+  ubahn:     { tol: 150, join: 25 },
   lokalbahn: { tol: 40 },
   sbahn:     { tol: 120, centre: 20, shared: 'railway' },
   airport:   { tol: 120, centre: 20, shared: 'railway' },
