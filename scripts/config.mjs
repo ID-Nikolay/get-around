@@ -212,11 +212,12 @@ export const REROUTES = [
       { name: 'Arne-Karlsson-Park', at: [48.2211, 16.3529], fixed: true },   // with trams at Spitalgasse
       { name: 'Michelbeuern-AKH',   at: [48.2210, 16.3439] },        // U6
       { name: 'Elterleinplatz',     at: [48.2190, 16.3345] },        // trams 43, 9
-      { name: 'Hernals',            at: [48.2212, 16.3225] },        // S45
+      { name: 'Hernals',            at: [48.2230, 16.3164] },        // S45 station (not the tram stop Hernals, Wattgasse)
     ],
   },
 ];
-export const REROUTE_BBOX = [48.170, 16.335, 48.240, 16.520];   // Vienna's U-Bahn area for the U2 and U5
+// west edge must take in Elterleinplatz and Hernals (U5 2nd stage), or their stations and tunnels are not downloaded
+export const REROUTE_BBOX = [48.170, 16.305, 48.240, 16.520];   // Vienna's U-Bahn area for the U2 and U5
 
 // Metro and commuter lines are drawn as ONE line: OpenStreetMap's separate tracks (one per direction,
 // several in stations) are merged into a centre line. tol = how far apart (metres) parallel tracks may be.
