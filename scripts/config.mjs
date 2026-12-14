@@ -65,7 +65,8 @@ export const DROP_TRACKS = [
 
 // High-speed trains: tracks used by Railjet or ICE trains are drawn in this colour (with every service on them),
 // the rest of the intercity & regional network in the category colour.
-export const HIGH_SPEED = { colour: '#7b1e3a', label: 'Railjet & ICE', match: /^(RJX?|ICE)\b/ };
+// high-speed trains: Railjet, ICE, TGV / Lyria / OUIGO, Italian Frecciarossa / Frecciargento / Italo, Spanish-style ECE
+export const HIGH_SPEED = { colour: '#7b1e3a', label: 'High-speed trains', match: /^(RJX?|ICE|TGV|LYR|OUIGO|FR|FA|ITA?|ECE)\b/ };
 
 // Official Wiener Linien U-Bahn colours (override OSM tags so they are always right).
 export const UBAHN_COLOURS = {

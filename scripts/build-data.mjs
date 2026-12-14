@@ -91,6 +91,18 @@ node(r.r)(${s.bbox ? s.bbox.join(',') : bbox});
 out qt;`;
 }
 
+// every train in the map's box that the state downloads did not bring (it never enters our regions): a TGV that
+// ends in Strasbourg, Swiss trains in Basel … Not drawn — listed at the stations it serves (see attachServices)
+const SERVICE_AREAS = STATES.map(s => areaFor(s.code).replace('->.a;', '')).join(';\n  ');
+queries.services = `[out:json][timeout:900][maxsize:1073741824];
+( ${SERVICE_AREAS}; )->.a;
+rel(area.a)["type"="route"]["route"~"^(train|high_speed)$"]->.in;
+rel(${bbox})["type"="route"]["route"~"^(train|high_speed)$"]->.all;
+(.all; - .in;)->.r;
+.r out body;
+node(r.r)(${bbox})["name"];
+out qt;`;
+
 async function overpass(name, q) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
   // a download of exactly this query from the last REUSE_HOURS (default 24) is reused: a rebuild after a change to the
@@ -505,6 +517,32 @@ function buildPack(json, keepRel) {
 
   const merged = tidyRail(groups, collapseTracks(groups, segments, COLLAPSE), stations).map(seg => ({ p: encode(seg.ll), s: seg.s }));
   return { groups, segments: merged, stations, used, skipped };
+}
+
+// trains that serve a station on the map but never enter our regions (downloaded by queries.services): each is an
+// Intercity & regional line (EC, EN, D, TGV, Frecciarossa, R …) added to the stations it stops at, without a stroke
+function attachServices(pack, json) {
+  const nodes = new Map(); for (const e of json.elements) if (e.type === 'node') nodes.set(e.id, e);
+  const near = new Map();   // station key → stations
+  for (const s of pack.stations) { if (!near.has(s.k)) near.set(s.k, []); near.get(s.k).push(s); }
+  let added = 0, rels = 0;
+  for (const rel of json.elements) {
+    if (rel.type !== 'relation') continue;
+    const t = rel.tags || {};
+    if (skipRoute(t) || classify(t)?.cat !== 'rail') continue;   // only intercity & regional trains (not foreign S-Bahn)
+    let li = null;
+    for (const m of rel.members || []) {
+      if (m.type !== 'node' || !/^(stop|platform|)/.test(m.role || '')) continue;
+      const n = nodes.get(m.ref); if (!n?.tags?.name) continue;
+      const p = [n.lat, n.lon];
+      let st = (near.get(stationKey(n.tags.name)) || []).find(s => distM([s.a, s.o], p) < 1000);
+      if (!st) st = pack.stations.find(s => Math.abs(s.a - p[0]) < 0.002 && Math.abs(s.o - p[1]) < 0.003 && distM([s.a, s.o], p) < 150);
+      if (!st) continue;
+      if (li === null) { li = lineFor(rel); rels++; }
+      if (!st.l.includes(li)) { st.l.push(li); st.l.sort((a, b) => a - b); added++; }
+    }
+  }
+  console.log(`services from outside the regions: ${rels} trains added to ${added} station listings`);
 }
 
 // After merging parallel tracks: (1) a bundle that carries the high-speed (wine red) stroke takes the other intercity &
@@ -929,6 +967,9 @@ if (REROUTES.length && (!FROM || fs.existsSync(path.join(FROM, 'reroute.json')))
   catch (e) { console.warn(`::warning::Planned U-Bahn routes could not be applied (${e.message}); drawn as today this time.`); }
 }
 const rail = buildPack(railJson, () => true);
+if (!FROM) await sleep(30000);
+try { attachServices(rail, await overpass('services', queries.services)); }
+catch (e) { console.warn(`::warning::Trains from outside the regions could not be downloaded (${e.message}); stations list only the drawn ones this time.`); }
 const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];
 manifest.preClosure = { date: PRE_CLOSURE.date, restoredRoutes: restored };
 
