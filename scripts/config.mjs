@@ -21,7 +21,7 @@ export const STATES = [
     { id: 'bw-s', name: 'Stuttgart' }, { id: 'bw-ka', name: 'Karlsruhe' }, { id: 'bw-fr', name: 'Freiburg' }, { id: 'bw-tue', name: 'Tübingen' } ] },
   // Switzerland's cantons next to Austria and Liechtenstein (#24); code without "-" = a whole country
   { code: 'CH-SG', id: 'ch-sg', name: 'St. Gallen', ownColours: true },
-  { code: 'CH-GR', id: 'ch-gr', name: 'Graubünden', ownColours: true },
+  { code: 'CH-GR', id: 'ch-gr', name: 'Graubünden', ownColours: true, bbox: [46.10, 8.60, 47.10, 10.55] },   // to Tirano (Bernina line)
   { code: 'LI', id: 'li', name: 'Liechtenstein', ownColours: true },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
@@ -31,7 +31,9 @@ export const areaOf = code => code.includes('-')
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
 // routes that leave the covered states (e.g. Railjets to Munich or Budapest).
-export const BBOX = [46.10, 7.45, 50.60, 17.20];    // Austria, Bavaria, Baden-Württemberg, St. Gallen, Graubünden (south to Poschiavo), Liechtenstein
+export const BBOX = [46.35, 7.45, 50.60, 17.20];    // all of Austria, Bavaria and Baden-Württemberg (west to the Rhine)
+// a state can have its own box (bbox): Graubünden reaches south to Poschiavo/Tirano. Kept separate so the other
+// states' downloads stay the same (a changed query cannot reuse the last download, see REUSE_HOURS)
 
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',

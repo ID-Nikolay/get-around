@@ -36,9 +36,9 @@ for (const s of STATES) queries[`rail-${s.id}`] = `[out:json][timeout:900][maxsi
 ${areaOf([s.code])}
 rel(area.a)["type"="route"]["route"~"^(train|subway|light_rail|tram)$"]->.r;
 .r out body;
-way(r.r)(${bbox});
+way(r.r)(${s.bbox ? s.bbox.join(',') : bbox});
 out geom qt;
-node(r.r)(${bbox});
+node(r.r)(${s.bbox ? s.bbox.join(',') : bbox});
 out qt;`;
 queries.preClosure = `[out:json][timeout:900][maxsize:1073741824][date:"${PRE_CLOSURE.date}"];
 rel(${PRE_CLOSURE.bbox.join(',')})["type"="route"]["route"~"^(train|tram)$"]->.r;
@@ -79,15 +79,15 @@ out;`;
 // bus downloads: one per state, or per part of a big state (Bavaria: per Regierungsbezirk, admin_level 5)
 // (Baden-Württemberg's are named "Regierungsbezirk Stuttgart" etc. in OSM)
 const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, area: `area["boundary"="administrative"]["admin_level"="5"]["name"~"^(Regierungsbezirk )?${p.name}$"]->.a;` }))
-  : [{ id: s.id, name: s.name, own: !!s.ownColours, area: areaOf([s.code]) }]);
+  : [{ id: s.id, name: s.name, own: !!s.ownColours, bbox: s.bbox, area: areaOf([s.code]) }]);
 for (const s of BUS_UNITS) {
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${s.area}
 rel(area.a)["type"="route"]["route"~"^(bus|trolleybus)$"]->.r;
 .r out body;
-way(r.r)(${bbox});
+way(r.r)(${s.bbox ? s.bbox.join(',') : bbox});
 out geom qt;
-node(r.r)(${bbox});
+node(r.r)(${s.bbox ? s.bbox.join(',') : bbox});
 out qt;`;
 }
 
