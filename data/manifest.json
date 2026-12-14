@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T10:22:28.071Z",
+ "generated": "2026-12-14T12:53:20.148Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -64,10 +64,10 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1425004,
+   "bytes": 1426277,
    "routes": 1704,
    "skippedReplacement": 28,
-   "segments": 3561,
+   "segments": 3539,
    "stations": 5934
   },
   {
@@ -84,7 +84,7 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1666525,
+   "bytes": 1666715,
    "routes": 4812,
    "skippedReplacement": 7,
    "segments": 7280,
@@ -94,7 +94,7 @@
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 238020,
+   "bytes": 238044,
    "routes": 471,
    "skippedReplacement": 0,
    "segments": 1171,
@@ -124,11 +124,11 @@
    "id": "bus-ktn",
    "label": "Bus — Kärnten",
    "file": "bus-ktn.json",
-   "bytes": 534693,
+   "bytes": 568233,
    "routes": 725,
    "skippedReplacement": 4,
-   "segments": 2051,
-   "stations": 2406
+   "segments": 2258,
+   "stations": 2419
   },
   {
    "id": "bus-sbg",
@@ -298,7 +298,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 8099,
+ "lines": 8101,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
@@ -315,9 +315,9 @@
    "colour": "#d2232a",
    "combine": false
   },
-  "lokalbahn": {
-   "label": "Lokalbahn",
-   "colour": "#1b4f8f",
+  "lightrail": {
+   "label": "Light rail",
+   "colour": "#0f8a7e",
    "combine": false
   },
   "rail": {
@@ -331,12 +331,12 @@
    "combine": false
   },
   "sbahn": {
-   "label": "S-Bahn",
+   "label": "Suburban railway",
    "colour": "#0a74b9",
    "combine": false
   },
   "ubahn": {
-   "label": "U-Bahn",
+   "label": "Metro",
    "colour": "#555555",
    "combine": false
   }
