@@ -12,7 +12,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const store = { get(k, d) { try { const v = localStorage.getItem('ga:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('ga:' + k, JSON.stringify(v)); } catch {} } };
 
 // ---------- map ----------
-const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 6, maxZoom: 18 }).setView(store.get('view', [48.2085, 16.3726]).slice(0, 2), store.get('view', [0, 0, 12])[2] || 12);
+const map = L.map('map', { zoomControl: false, preferCanvas: true, minZoom: 5, maxZoom: 18 }).setView(store.get('view', [48.2085, 16.3726]).slice(0, 2), store.get('view', [0, 0, 12])[2] || 12);
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 // One background map for all of Europe, so Austria and its neighbours look the same: OpenStreetMap's own map,
 // turned grey (style.css) so the transit lines stay in front.
@@ -220,7 +220,7 @@ function prepareSegments(pack) {
 // Where a line leaves (or joins) a bundle, its own segment is drawn centred, but inside the bundle it is
 // offset to one side, so the two ends would not meet. The segment with fewer strokes eases its offset over
 // its first/last few pixels to the line's place in the bigger bundle, so every colour runs on unbroken.
-const visOrd = (pack, S) => S.ord.filter(([g]) => catVisible(pack.groups[g].c));
+const visOrd = (pack, S) => S.ord.filter(([g]) => groupVisible(pack.groups[g]));
 // offset (in stroke widths, in seg's direction) of group g in the biggest bundle at one end of seg; null if none is bigger
 function joinOffset(pack, seg, g, n, atTail) {
   const k = atTail ? seg.jt : seg.jh;
@@ -273,6 +273,9 @@ let focusLine = null;
 
 const baseWidth = z => z <= 9 ? 1.6 : z <= 11 ? 2.4 : z <= 13 ? 3.4 : z <= 15 ? 4.4 : 5.5;
 const catVisible = c => enabled[c] && map.getZoom() >= CAT_MINZOOM[c];
+// high-speed lines (Railjet, ICE, TGV … — the wine-red strokes) show from further out than the other trains
+const HS_COLOUR = '#7b1e3a', HS_MINZOOM = 5;
+const groupVisible = grp => grp.c === 'rail' && grp.col === HS_COLOUR ? enabled.rail && map.getZoom() >= HS_MINZOOM : catVisible(grp.c);
 
 function drawLines() {
   lineGroup.clearLayers(); lineLayers = [];
@@ -280,7 +283,7 @@ function drawLines() {
   for (const pack of packs.values()) {
     for (const seg of pack.segments) {
       // side-by-side order was worked out on load (prepareSegments)
-      const vis = seg.ord.filter(([g]) => catVisible(pack.groups[g].c));
+      const vis = seg.ord.filter(([g]) => groupVisible(pack.groups[g]));
       if (!vis.length) continue;
       vis.forEach(([g, ls], i) => {
         const grp = pack.groups[g];
@@ -305,7 +308,7 @@ function drawLines() {
 function restyle() {
   const z = map.getZoom();
   // categories that appear/disappear at this zoom need a redraw
-  const sig = CAT_ORDER.map(catVisible).join();
+  const sig = CAT_ORDER.map(catVisible).join() + (enabled.rail && map.getZoom() >= HS_MINZOOM);
   if (sig !== restyle.sig) { restyle.sig = sig; drawLines(); drawStations(); return; }
   for (const L1 of lineLayers) {
     const w = baseWidth(z) * L1.w; L1.pl.setStyle({ weight: w });
@@ -420,7 +423,7 @@ function stationGeometry(s) {
 // half the width of everything drawn on a stroke (side-by-side colours included), in pixels
 function bundleHalf(seg, z) {
   let n = 0, w = 0;
-  for (const [g] of seg.s) { const grp = seg.pack.groups[g]; if (!catVisible(grp.c)) continue; n++; w = Math.max(w, baseWidth(z) * CAT_WIDTH[grp.c]); }
+  for (const [g] of seg.s) { const grp = seg.pack.groups[g]; if (!groupVisible(grp)) continue; n++; w = Math.max(w, baseWidth(z) * CAT_WIDTH[grp.c]); }
   return n * w / 2;
 }
 
