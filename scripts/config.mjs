@@ -37,8 +37,7 @@ export const CATEGORIES = {
   coach:     { label: 'Long-distance bus',   colour: '#5b8f22', combine: false },
   bus:       { label: 'Bus',                 colour: '#1f5aa6', combine: false },
   tram:      { label: 'Tram',                colour: '#d2232a', combine: false },
-  lokalbahn: { label: 'Lokalbahn',           colour: '#1b4f8f', combine: false },
-  lightrail: { label: 'Light rail',          colour: '#0f8a7e', combine: false },   // Stadtbahn systems: Stuttgart U1–U34, Karlsruhe S1–S81 …
+  lightrail: { label: 'Light rail',          colour: '#0f8a7e', combine: false },   // Stadtbahn systems (Stuttgart U1–U34, Karlsruhe S1–S81 …), Badner Bahn and other local railways
   rail:      { label: 'Intercity & regional', colour: '#2b2b2b', combine: true  },
   airport:   { label: 'City Airport Train',  colour: '#6cb33f', combine: false },
   sbahn:     { label: 'Suburban railway',    colour: '#0a74b9', combine: false },   // S-Bahn
@@ -265,7 +264,6 @@ export const COLLAPSE = {
   coach:     { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
   ubahn:     { tol: 150, join: 25 },
   lightrail: { tol: 150, join: 25 },
-  lokalbahn: { tol: 40 },
   sbahn:     { tol: 120, centre: 20, shared: 'railway' },
   airport:   { tol: 120, centre: 20, shared: 'railway' },
   rail:      { tol: 120, centre: 20, shared: 'railway' },

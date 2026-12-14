@@ -164,8 +164,9 @@ function classify(t) {
     const coach = SYSTEMS.find(s => s.cat === 'coach');
     return { cat: coach?.match?.(t, ref || name) ? 'coach' : 'bus', ref: ref || name };
   }
-  if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lokalbahn', ref: 'WLB' };
-  if (route === 'light_rail') return { cat: 'lokalbahn', ref: ref || name };
+  // Badner Bahn and other local railways (no Lokalbahn layer any more): light rail; Wiener Lokalbahnen buses are buses (above)
+  if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lightrail', ref: 'WLB' };
+  if (route === 'light_rail') return { cat: 'lightrail', ref: ref || name };
   if (route === 'tram') return { cat: 'tram', ref: ref || name };
   if (route === 'bus' || route === 'trolleybus') return { cat: 'bus', ref: ref || name };
   // trains
@@ -298,7 +299,7 @@ const distM = (a, b) => {
 // lines: shared registry so ids are stable across packs
 const lines = [];           // {c: cat, r: ref, n: name, col: colour}
 const lineIndex = new Map(); // key → idx
-const rank = { ubahn: 6, sbahn: 5, airport: 5, rail: 4, lokalbahn: 3, tram: 2, bus: 1, coach: 0 };
+const rank = { ubahn: 6, sbahn: 5, airport: 5, lightrail: 5, rail: 4, tram: 2, bus: 1, coach: 0 };
 
 function lineFor(rel) {
   const t = rel.tags || {};
