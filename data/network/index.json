@@ -3,6 +3,14 @@
   "id": "wien",
   "name": "Vienna",
   "local": "Wien",
-  "country": "AT"
+  "country": "AT",
+  "stretch": {
+   "centre": [
+    48.2085,
+    16.3725
+   ],
+   "R": 19821.332419381888,
+   "power": 0.6
+  }
  }
 ]
