@@ -33,7 +33,7 @@ export function collapseTracks(groups, segments, cfg) {
       // tracks above them (Stuttgart Hbf, where the S-Bahn tunnel runs ~100 m from the platforms)
       if (seg.tun && seg.s.every(([g]) => groups[g].c === 'sbahn')) k += '|tunnel';
       // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, join: c.join ? { key: groups[e[0]].c, tol: c.join } : null, strokes: [] });
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, cleanup: c.cleanup ?? true, join: c.join ? { key: groups[e[0]].c, tol: c.join, cleanup: c.cleanup ?? true } : null, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -46,11 +46,11 @@ export function collapseTracks(groups, segments, cfg) {
   const joins = new Map();   // join: lines collapsed on their own first, then lines of one category on the same track joined
   for (const f of fams.values()) {
     const res = twice(f.strokes, f.tol, f.centre, f.tidy, f.polish, f.roads);   // tidy: false → no curves drawn at branches (buses)
-    if (!f.join) { out.push(...(f.roads ? res : cleanupNetwork(res))); continue; }   // stations tidied (cleanup.mjs), not buses
-    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, strokes: [] });
+    if (!f.join) { out.push(...(f.roads || !f.cleanup ? res : cleanupNetwork(res))); continue; }   // stations tidied (cleanup.mjs), not buses or trams
+    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, strokes: [] });
     joins.get(f.join.key).strokes.push(...res.map(x => ({ ll: x.ll, s: x.s })));
   }
-  for (const j of joins.values()) out.push(...cleanupNetwork(twice(j.strokes, j.tol, j.tol, true, false, false)));
+  for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, true, false, false); out.push(...(j.cleanup ? cleanupNetwork(res) : res)); }
   return out;
 }
 
@@ -737,8 +737,14 @@ function simplify(pts, eps) {
   while (stack.length) {
     const [a, b] = stack.pop();
     let md = 0, mi = -1;
-    const [x0, y0] = pts[a], [x1, y1] = pts[b], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
-    for (let i = a + 1; i < b; i++) { const d = Math.abs((pts[i][0] - x0) * dy - (pts[i][1] - y0) * dx) / l; if (d > md) { md = d; mi = i; } }
+    // distance to the segment a–b (not the infinite line): a closed loop (a = b) used to count every point as 0 m
+    // away and was reduced to one point and dropped (Vienna tram 18's loop to Stadion vanished)
+    const [x0, y0] = pts[a], [x1, y1] = pts[b], dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      const t = l2 ? Math.max(0, Math.min(1, ((pts[i][0] - x0) * dx + (pts[i][1] - y0) * dy) / l2)) : 0;
+      const d = Math.hypot(pts[i][0] - x0 - t * dx, pts[i][1] - y0 - t * dy);
+      if (d > md) { md = d; mi = i; }
+    }
     if (md > eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
   }
   return pts.filter((_, i) => keep[i]);

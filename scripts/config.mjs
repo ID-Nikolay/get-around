@@ -94,7 +94,7 @@ export function endsTown(t) {
 export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
   { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t)) && /^(|VOR|Wiener Linien)$/i.test((t.network || '').trim()) && !/verkehrsverbund|\bRVV\b|regensburg/i.test(op(t))) || /^Nachtbus\b/i.test(t.name || '') },
-  { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) },
+  { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines|slovak lines|blaguss|eurolines|arriva express|bus ?express/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) || /^\d{5,}$/.test(ref) },   // 5+ digit numbers: international coach services
   { name: 'Linz AG Linien',     cat: 'tram', colour: '#c8102e', match: t => /linz ag|linz linien/i.test(op(t)) },
   { name: 'Linz AG Linien',     cat: 'bus',  colour: '#7a1f5c', match: t => /linz ag|linz linien/i.test(op(t)) },   // buses and trolleybuses
   // Graz trams: by operator, or by their end stops (some have no operator in OpenStreetMap)
@@ -277,6 +277,8 @@ export const COLLAPSE = {
   bus:       { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
   coach:     { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
   ubahn:     { tol: 150, join: 25 },
+  // trams: the two directions (and lines on the same track) as one line; one-way loops on different streets stay
+  tram:      { tol: 25, join: 15, cleanup: false },   // no station clean-up: tram junctions are only 100–200 m apart
   lightrail: { tol: 150, join: 25 },
   sbahn:     { tol: 120, centre: 20, shared: 'railway' },
   airport:   { tol: 120, centre: 20, shared: 'railway' },
