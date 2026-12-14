@@ -4,11 +4,13 @@
 //  1. station throats: junctions and line ends joined by a piece of track shorter than D metres are one point; the
 //     short pieces between them (platform tracks, crossovers, loops) are dropped and the lines that enter meet there
 //  2. strokes are split where another stroke's end touches them part-way (so step 3 sees the connection)
-//  3. doubled strands: a short stroke that has a parallel way between the same two points (within SEP metres
-//     the whole way, at most RATIO × as long) is dropped and its lines are drawn on that way
+//  3. doubled strands and detours: a short stroke that has a parallel way between the same two points (within SEP
+//     metres the whole way, at most RATIO × as long) — or a detour under DETOUR metres whose trains all run on the
+//     direct way anyway — is dropped and its lines are drawn on that way
+//  4. dead ends whose lines all go on elsewhere (dropSpurs)
 // Input/output: [{ ll: [[lat, lon], …], s: [[group, [line, …]], …] }]
 const K = Math.PI / 180;
-const D = 120, INNER = 600, SNAP = 8, SPLIT = 15, BUB = 1500, SEP = 120, RATIO = 1.5;
+const D = 120, INNER = 600, SNAP = 8, SPLIT = 15, BUB = 1500, SEP = 120, RATIO = 1.5, DETOUR = 800, SPUR = 400;
 
 const dm = (p, q) => Math.hypot((p[0] - q[0]) * 110540, (p[1] - q[1]) * 111320 * Math.cos(p[0] * K));
 const length = ll => { let l = 0; for (let i = 1; i < ll.length; i++) l += dm(ll[i - 1], ll[i]); return l; };
@@ -146,8 +148,9 @@ function dropDoubles(segs) {
     for (const si of segs.map((_, i) => i).sort((x, y) => lens[x] - lens[y])) {
       if (dead.has(si) || lens[si] > BUB) continue;
       const u = N.id(si, 0), v = N.id(si, 1); if (u === v) continue;
-      // shortest other way from u to v, no longer than RATIO × this stroke
-      const limit = lens[si] * RATIO + 150, dist = new Map([[u, 0]]), prev = new Map(), queue = [[0, u]];
+      // shortest other way from u to v: no longer than RATIO × this stroke (a parallel strand), or — for a short
+      // detour (trains drawn through platform tracks and back) — up to 2× + 300 m
+      const limit = Math.max(lens[si] * RATIO + 150, lens[si] <= DETOUR ? lens[si] * 2 + 300 : 0), dist = new Map([[u, 0]]), prev = new Map(), queue = [[0, u]];
       let found = false;
       while (queue.length) {
         queue.sort((x, y) => x[0] - y[0]); const [d, n] = queue.shift();
@@ -161,8 +164,12 @@ function dropDoubles(segs) {
       }
       if (!found) continue;
       const path = []; for (let n = v; n !== u;) { const [pn, sj] = prev.get(n); path.push(sj); n = pn; }
-      const pts = path.flatMap(sj => segs[sj].ll);
-      if (maxSep(segs[si].ll, pts) > SEP || maxSep(pts, segs[si].ll) > SEP) continue;
+      const pts = path.flatMap(sj => segs[sj].ll), pathLen = path.reduce((t, sj) => t + lens[sj], 0);
+      // a short detour (under DETOUR) whose trains all run on the direct way anyway: drawn only there. (Not for
+      // detours with trains of their own: Karlsruhe's main line would be moved onto the Stadtbahn's street track.)
+      const lineSet = new Set(segs[si].s.flatMap(([, ls]) => ls));
+      const redundant = lens[si] <= DETOUR && path.every(sj => { const on = new Set(segs[sj].s.flatMap(([, ls]) => ls)); return [...lineSet].every(l => on.has(l)); });
+      if (!redundant && (pathLen > lens[si] * RATIO + 150 || maxSep(segs[si].ll, pts) > SEP || maxSep(pts, segs[si].ll) > SEP)) continue;
       for (const sj of path) segs[sj] = { ...segs[sj], s: mergeS(segs[sj].s, segs[si].s) };
       dead.add(si); changed = true;
     }
@@ -171,7 +178,32 @@ function dropDoubles(segs) {
   return segs;
 }
 
+// 4. dead ends: a stroke shorter than SPUR with a free end, whose lines all go on from its other end (a platform
+//    track or siding drawn for trains that are drawn on the main line anyway), is dropped
+function dropSpurs(segs) {
+  for (let changed = true; changed;) {
+    changed = false;
+    const N = nodes(segs, 10), at = new Map();
+    segs.forEach((_, i) => { for (const e of [0, 1]) { const n = N.id(i, e); if (!at.has(n)) at.set(n, []); at.get(n).push(i); } });
+    const dead = new Set(), lineCount = new Map();
+    for (const s of segs) for (const [, ls] of s.s) for (const l of ls) lineCount.set(l, (lineCount.get(l) || 0) + 1);
+    segs.forEach((s, i) => {
+      // a short piece connected to nothing whose lines are all drawn elsewhere (left over from a removed detour)
+      const a = N.id(i, 0), b = N.id(i, 1);
+      if (length(s.ll) <= DETOUR && at.get(a).length === 1 && at.get(b).length === 1 && s.s.every(([, ls]) => ls.every(l => lineCount.get(l) > 1))) { dead.add(i); return; }
+      if (length(s.ll) > SPUR) return;
+      for (const [free, other] of [[N.id(i, 0), N.id(i, 1)], [N.id(i, 1), N.id(i, 0)]]) {
+        if (free === other || at.get(free).length !== 1) continue;
+        const goOn = new Set(at.get(other).filter(j => j !== i && !dead.has(j)).flatMap(j => segs[j].s.flatMap(([, ls]) => ls)));
+        if (s.s.every(([, ls]) => ls.every(l => goOn.has(l)))) { dead.add(i); break; }
+      }
+    });
+    if (dead.size) { segs = segs.filter((_, i) => !dead.has(i)); changed = true; }
+  }
+  return segs;
+}
+
 export function cleanupNetwork(segs) {
   if (!segs.length) return segs;
-  return dropDoubles(splitAtTouches(contract(segs)));
+  return dropSpurs(dropDoubles(splitAtTouches(contract(segs))));
 }
