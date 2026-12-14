@@ -341,6 +341,7 @@ function topCat(s) { let best = null; for (const li of s.l) { const l = lines[li
 // onto its drawn stroke, lines that cross at the station meet at the crossing, points that touch
 // merge into one circle big enough to cover every stroke, and separate points get a connector.
 const CELL_LAT = 0.004, CELL_LON = 0.006;
+const LINK_MAX = 150;   // metres: longest connector drawn between two parts of one station
 const edgeGrid = new Map(); // "i,j" → [[seg, k]]  (edge k = seg.ll[k] → seg.ll[k+1])
 let projEpoch = 0;
 function indexSegments(pack) {
@@ -496,6 +497,10 @@ function drawStations() {
       const r = Math.max(rMin, ...g.map(p => c.distanceTo(p.P) + p.h + ringW / 2 + 1));
       return { c, r, ll: map.layerPointToLatLng(c), n: g.length };
     });
+    // a stop of the same name farther than LINK_MAX from the main circle (Karlsruhe Hbf's south side, a bus stop
+    // round the corner) gets no long connector across the map: only nearby circles are drawn and joined
+    const main0 = circles.reduce((a, b) => b.n > a.n || (b.n === a.n && b.r > a.r) ? b : a);
+    for (let i = circles.length - 1; i >= 0; i--) if (circles[i] !== main0 && map.distance(circles[i].ll, main0.ll) > LINK_MAX) circles.splice(i, 1);
     // connectors: shortest links that join all circles of the station
     const links = [];
     const inTree = new Set([0]);
