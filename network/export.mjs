@@ -4,7 +4,7 @@
 //   node network/export.mjs wien > wien.json
 import fs from 'node:fs';
 import path from 'node:path';
-import { CITIES, CATS } from './cities.mjs';
+import { CITIES, CATS, stretch } from './cities.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const city = CITIES.find(c => c.id === process.argv[2]);
@@ -81,7 +81,16 @@ runs.forEach((r, ri) => {
   if (to !== from) edges.push({ from, to, ll: cur, lines: r.lines });
 });
 
-// 4. LOOM GeoJSON
+// 4. enlarge the centre (see stretch in cities.mjs), then LOOM GeoJSON
+const st = stretch(city), ck = Math.cos(st.centre[0] * K);
+const warp = p => {
+  const dy = (p[0] - st.centre[0]) * 110540, dx = (p[1] - st.centre[1]) * 111320 * ck, r = Math.hypot(dx, dy);
+  if (r < 1) return p;
+  const f = Math.pow(r / st.R, st.power - 1);
+  return [st.centre[0] + dy * f / 110540, st.centre[1] + dx * f / (111320 * ck)];
+};
+for (const n of nodes) n.p = warp(n.p);
+for (const e of edges) e.ll = e.ll.map(warp);
 const used = new Set(edges.flatMap(e => [e.from, e.to]));
 const lineObj = li => ({ id: String(li), label: lines[li].r, color: String(lines[li].col || '#555555').replace('#', '') });
 const features = [

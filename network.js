@@ -10,7 +10,7 @@
     SK: ['#ffffff', '#0b4ea2', '#ee1c25'], SI: ['#ffffff', '#005da4', '#ed1c24'], CZ: ['#ffffff', '#d7141a'],
     IT: { v: ['#009246', '#ffffff', '#ce2b37'] }, CH: { cross: '#da291c' }, LI: ['#002b7f', '#ce1126'],
   };
-  const LINE_W = 5, GAP = 0.5;   // line width and gap between lines on shared track (px in a 1000-wide map)
+  const LINE_W = 3.4, GAP = 0.4;   // line width and gap between lines on shared track (px in a 1000-wide map)
 
   const flagSvg = code => {
     const f = FLAGS[code]; if (!f) return '';
@@ -104,8 +104,22 @@
   const W = 1000, H = 1000;
   const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
+  // the data's geographic layout has its centre enlarged (network/cities.mjs, stretch); undo that here
+  function unstretch(L, st) {
+    if (!st) return;
+    const k = Math.cos(st.centre[0] * Math.PI / 180);
+    const back = ([lon, lat]) => {
+      const dy = (lat - st.centre[0]) * 110540, dx = (lon - st.centre[1]) * 111320 * k, r = Math.hypot(dx, dy);
+      if (r < 1) return [lon, lat];
+      const f = Math.pow(r / st.R, 1 / st.power - 1);
+      return [st.centre[1] + dx * f / (111320 * k), st.centre[0] + dy * f / 110540];
+    };
+    for (const s of L.stations.values()) s.xy = back(s.xy);
+    for (const s of L.stretches.values()) s.pts = s.pts.map(back);
+  }
   function build(geo, sch) {
     const G = readLayout(geo), S = readLayout(sch);
+    unstretch(G, city.stretch);
     const [fg, fs] = fitter([G, S], W, H, 40);
     const N = 32, items = [];
     for (const [key, g] of G.stretches) {
@@ -115,8 +129,14 @@
     }
     const stations = [];
     for (const [id, g] of G.stations) { const s = S.stations.get(id); if (s) stations.push({ id, label: g.label, geo: fg(g.xy), sch: fs(s.xy), lines: new Set() }); }
-    const byId = new Map(stations.map(s => [s.id, s]));
-    for (const [key] of G.stretches) { const [line, a, b] = key.split('|'); byId.get(a)?.lines.add(line); byId.get(b)?.lines.add(line); }
+    const byId = new Map(stations.map(s => [s.id, s])), ends = new Map();
+    for (const [key] of G.stretches) { const [line, a, b] = key.split('|');
+      for (const x of [a, b]) { byId.get(x)?.lines.add(line); ends.set(x + '|' + line, (ends.get(x + '|' + line) || 0) + 1); } }
+    const prefix = new RegExp('^(' + [city.local, city.name].filter(Boolean).join('|') + ')\\s+(?=\\S)');
+    for (const s of stations) {
+      s.terminus = [...s.lines].some(l => ends.get(s.id + '|' + l) === 1);
+      s.short = (s.label || '').replace(prefix, '');
+    }
     return { items, stations, lineInfo: G.lineInfo };
   }
 
@@ -134,7 +154,7 @@
       const p = [s.geo[0] + (s.sch[0] - s.geo[0]) * k, s.geo[1] + (s.sch[1] - s.geo[1]) * k];
       const inter = new Set([...s.lines].map(l => model.lineInfo.get(l)?.label)).size > 1;
       el('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: inter ? 4.6 : 2.4, fill: '#fff', stroke: inter ? '#0d1117' : 'none', 'stroke-width': inter ? 1.6 : 0 }, gSt);
-      if (inter || s.lines.size && k > .98) { const tx = el('text', { x: (p[0] + 6).toFixed(1), y: (p[1] + 3).toFixed(1), class: 'stn-label' }, gLab); tx.textContent = s.label; if (!inter) tx.setAttribute('opacity', ((k - .98) * 50).toFixed(2)); }
+      if (inter || s.terminus) { const tx = el('text', { x: (p[0] + 6).toFixed(1), y: (p[1] + 3).toFixed(1), class: 'stn-label' }, gLab); tx.textContent = s.short; }
     }
     $('#t').value = Math.round(t * 1000);
     $('#geo').classList.toggle('on', t < .5); $('#sch').classList.toggle('on', t >= .5);
