@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T12:53:20.148Z",
+ "generated": "2026-12-14T14:55:04.599Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -56,6 +56,21 @@
    "id": "bw",
    "name": "Baden-Württemberg",
    "code": "DE-BW"
+  },
+  {
+   "id": "ch-sg",
+   "name": "St. Gallen",
+   "code": "CH-SG"
+  },
+  {
+   "id": "ch-gr",
+   "name": "Graubünden",
+   "code": "CH-GR"
+  },
+  {
+   "id": "li",
+   "name": "Liechtenstein",
+   "code": "LI"
   }
  ],
  "normalService": true,
@@ -64,10 +79,10 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1426277,
+   "bytes": 1444547,
    "routes": 1704,
    "skippedReplacement": 28,
-   "segments": 3539,
+   "segments": 3612,
    "stations": 5934
   },
   {
@@ -84,7 +99,7 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1666715,
+   "bytes": 1669563,
    "routes": 4812,
    "skippedReplacement": 7,
    "segments": 7280,
@@ -144,7 +159,7 @@
    "id": "bus-tirol",
    "label": "Bus — Tirol",
    "file": "bus-tirol.json",
-   "bytes": 745727,
+   "bytes": 745708,
    "routes": 891,
    "skippedReplacement": 0,
    "segments": 3310,
@@ -214,11 +229,11 @@
    "id": "bus-by-ufr",
    "label": "Bus — Unterfranken",
    "file": "bus-by-ufr.json",
-   "bytes": 582289,
+   "bytes": 599690,
    "routes": 890,
    "skippedReplacement": 1,
-   "segments": 3232,
-   "stations": 2537
+   "segments": 3279,
+   "stations": 2589
   },
   {
    "id": "bus-by-swb",
@@ -269,6 +284,26 @@
    "skippedReplacement": 3,
    "segments": 3839,
    "stations": 3938
+  },
+  {
+   "id": "bus-ch-gr",
+   "label": "Bus — Graubünden",
+   "file": "bus-ch-gr.json",
+   "bytes": 271547,
+   "routes": 480,
+   "skippedReplacement": 0,
+   "segments": 1113,
+   "stations": 1300
+  },
+  {
+   "id": "bus-li",
+   "label": "Bus — Liechtenstein",
+   "file": "bus-li.json",
+   "bytes": 45054,
+   "routes": 67,
+   "skippedReplacement": 0,
+   "segments": 208,
+   "stations": 274
   }
  ],
  "planned": [
@@ -298,7 +333,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 8101,
+ "lines": 8315,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
