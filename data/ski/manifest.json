@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T09:08:40.570Z",
+ "generated": "2026-12-14T14:54:56.729Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -143,6 +143,19 @@
     7.7777,
     49.464,
     10.3918
+   ]
+  },
+  {
+   "id": "ch-sg",
+   "name": "St. Gallen",
+   "file": "ch-sg.json",
+   "lifts": 129,
+   "slopes": 520,
+   "bbox": [
+    46.922,
+    8.939,
+    47.4662,
+    9.6276
    ]
   }
  ]
