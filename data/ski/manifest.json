@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T14:54:56.729Z",
+ "generated": "2026-12-14T18:14:29.272Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -156,6 +156,19 @@
     8.939,
     47.4662,
     9.6276
+   ]
+  },
+  {
+   "id": "ch-gr",
+   "name": "Graubünden",
+   "file": "ch-gr.json",
+   "lifts": 485,
+   "slopes": 2624,
+   "bbox": [
+    46.2676,
+    8.6559,
+    47.0125,
+    10.4046
    ]
   }
  ]
