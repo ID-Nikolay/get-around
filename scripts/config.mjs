@@ -15,8 +15,8 @@ export const STATES = [
     { id: 'by-obb', name: 'Oberbayern' }, { id: 'by-ndb', name: 'Niederbayern' }, { id: 'by-opf', name: 'Oberpfalz' },
     { id: 'by-ofr', name: 'Oberfranken' }, { id: 'by-mfr', name: 'Mittelfranken' }, { id: 'by-ufr', name: 'Unterfranken' },
     { id: 'by-swb', name: 'Schwaben' } ] },
-  // Baden-Württemberg (#24, first neighbouring region): ownColours — its bus and tram lines keep their colours from
-  // OpenStreetMap instead of one colour per system (decision 13.12.2026)
+  // Baden-Württemberg (#24, first neighbouring region): ownColours — its tram lines keep their colours from
+  // OpenStreetMap (decision 13.12.2026); buses: one colour per city bus company, like Wiener Linien (14.12.2026)
   { code: 'DE-BW', id: 'bw', name: 'Baden-Württemberg', ownColours: true, busParts: [
     { id: 'bw-s', name: 'Stuttgart' }, { id: 'bw-ka', name: 'Karlsruhe' }, { id: 'bw-fr', name: 'Freiburg' }, { id: 'bw-tue', name: 'Tübingen' } ] },
 ];
@@ -113,7 +113,29 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+// City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
+// claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
+// "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
+export const CITY_BUS_OPERATORS = [
+  [/stuttgarter straßenbahnen|\bSSB\b/i, 'SSB Stuttgart'],
+  [/verkehrsbetriebe karlsruhe|\bVBK\b/i, 'VBK Karlsruhe'],
+  [/freiburger verkehrs|\bVAG Freiburg/i, 'VAG Freiburg'],
+  [/rhein-neckar-verkehr|\brnv\b/i, 'rnv Rhein-Neckar'],
+  [/^SWU\b|stadtwerke ulm/i, 'SWU Ulm'],
+  [/tübus/i, 'TüBus Tübingen'],
+  [/reutlinger stadtverkehr|\bRSV\b/i, 'Stadtbus Reutlingen'],
+  [/^LVL\b|ludwigsburger verkehrslinien/i, 'LVL Ludwigsburg'],
+  [/verkehrsbetrieb esslingen|\bSVE\b/i, 'Stadtbus Esslingen'],
+  [/heidenheimer verkehrsgesellschaft/i, 'Stadtbus Heidenheim'],
+  [/stadtverkehr pforzheim|\bSVP\b/i, 'Stadtbus Pforzheim'],
+  [/erlanger stadtwerke|\bESTW\b/i, 'Stadtbus Erlangen'],
+  [/infra fürth/i, 'Stadtbus Fürth'],
+  [/augsburger verkehrsgesellschaft/i, 'swa Augsburg'],
+  [/hofer verkehrsbetriebe/i, 'Stadtbus Hof'],
+  [/verkehrsbetriebsgesellschaft passau/i, 'Stadtbus Passau'],
+];
+export const CITY_OPERATOR = /^(?:Stadtwerke|Stadtverkehr|Stadtbus|Städtischer Verkehrsbetrieb|Stadt)\s+(.+?)(?:\s+(?:Holding|GmbH|mbH|AG|-\s).*)?$/i;
 // Systems that come out under several names → one name
 export const SYSTEM_ALIASES = {
   'Stadtbus Bruck/Mur': 'Stadtbus Bruck an der Mur', 'Stadtbus Koloman-Wallisch-Platz': 'Stadtbus Bruck an der Mur',

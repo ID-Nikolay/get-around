@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
+import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -224,6 +224,13 @@ function systemFor(cat, ref, t) {
   const town = norm(t.name).replace(/\s*\([^)]*\)/g, '').match(TOWN_SYSTEM);   // without notes like "(Sommerfahrplan)"
   let name = town ? norm(town[1]).replace(/\s+\d.*$/, '') : SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;   // "Stadtbus Eisenstadt 1 Georg" → "Stadtbus Eisenstadt"
   if (name && /\s(in|an|am|im|bei|St\.?|Bayerisch|Bahnhof)$|\s(Bahnhof|Bf)\s/i.test(name) && !SYSTEM_ALIASES[name]) name = SYSTEMS.find(s => s.cat === cat && s.match?.(t, ref))?.name;   // cut-off town name
+  // a city bus company (Stuttgart's SSB, Stadtwerke Landshut …): one colour for all its lines
+  if (!name && cat === 'bus' && t.operator) {
+    const o = norm(t.operator.split(';')[0]);
+    name = CITY_BUS_OPERATORS.find(([re]) => re.test(o))?.[1];
+    const m = !name && o.match(CITY_OPERATOR);
+    if (m) name = 'Stadtbus ' + m[1].replace(/\s+(Verkehrsbetriebe?|Verkehr)$/i, '').trim();
+  }
   // a town bus: short line number and both ends in the same town ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse")
   if (!name && cat === 'bus' && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(ref)) {
     const town = townOf(t);
@@ -296,8 +303,8 @@ const rank = { ubahn: 6, sbahn: 5, airport: 5, rail: 4, lokalbahn: 3, tram: 2, b
 function lineFor(rel) {
   const t = rel.tags || {};
   const { cat, ref } = classify(t);
-  // states with ownColours (Baden-Württemberg): bus and tram lines in their own OSM colour, if they have one
-  const col = (OWN_COLOURS.has(rel.id) && (cat === 'bus' || cat === 'tram') && osmColour(t)) || colourFor(cat, ref, t);
+  // states with ownColours (Baden-Württemberg): tram lines in their own OSM colour, if they have one (buses: per company)
+  const col = (OWN_COLOURS.has(rel.id) && cat === 'tram' && osmColour(t)) || colourFor(cat, ref, t);
   // bus and tram lines of different systems are different lines even with the same number (Wiener Neustadt 6 ≠ St. Pölten LUP 6)
   const city = cat === 'ubahn' ? (/münchen|mvg|swm/i.test(`${t.operator} ${t.network}`) ? 'muc|' : /nürnberg|vag|vgn/i.test(`${t.operator} ${t.network}`) ? 'nue|' : /stuttgart|ssb|vvs/i.test(`${t.operator} ${t.network}`) ? 'str|' : '') : '';
   const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${city}${t.network || ''}|${cat === 'bus' || cat === 'tram' || cat === 'coach' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
