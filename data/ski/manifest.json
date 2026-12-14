@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T07:18:57.522Z",
+ "generated": "2026-12-14T09:08:40.570Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -55,6 +55,19 @@
    ]
   },
   {
+   "id": "stmk",
+   "name": "Steiermark",
+   "file": "stmk.json",
+   "lifts": 281,
+   "slopes": 1072,
+   "bbox": [
+    46.7033,
+    13.5862,
+    47.7904,
+    15.9333
+   ]
+  },
+  {
    "id": "ktn",
    "name": "Kärnten",
    "file": "ktn.json",
@@ -72,7 +85,7 @@
    "name": "Salzburg",
    "file": "sbg.json",
    "lifts": 590,
-   "slopes": 3663,
+   "slopes": 3664,
    "bbox": [
     46.9799,
     12.0894,
