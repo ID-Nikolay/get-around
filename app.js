@@ -502,17 +502,15 @@ function drawStations() {
       const r = Math.max(rMin, ...g.map(p => c.distanceTo(p.P) + p.h + ringW / 2 + 1));
       return { c, r, ll: map.layerPointToLatLng(c), n: g.length };
     });
-    // a stop of the same name farther than LINK_MAX from the main circle (Karlsruhe Hbf's south side, a bus stop
-    // round the corner) gets no long connector across the map: only nearby circles are drawn and joined
-    const main0 = circles.reduce((a, b) => b.n > a.n || (b.n === a.n && b.r > a.r) ? b : a);
-    for (let i = circles.length - 1; i >= 0; i--) if (circles[i] !== main0 && map.distance(circles[i].ll, main0.ll) > LINK_MAX) circles.splice(i, 1);
-    // connectors: shortest links that join all circles of the station
+    // connectors: shortest links that join the circles of the station — but none longer than LINK_MAX: parts of a
+    // big station farther apart (Wien Hbf's U1/S-Bahn side and its main platforms) keep their own circle, unlinked
     const links = [];
     const inTree = new Set([0]);
     while (inTree.size < circles.length) {
       let best = null;
       for (const i of inTree) circles.forEach((b, j) => { if (inTree.has(j)) return; const d = circles[i].c.distanceTo(b.c); if (!best || d < best[2]) best = [i, j, d]; });
-      inTree.add(best[1]); links.push([circles[best[0]].ll, circles[best[1]].ll]);
+      inTree.add(best[1]);
+      if (map.distance(circles[best[0]].ll, circles[best[1]].ll) <= LINK_MAX) links.push([circles[best[0]].ll, circles[best[1]].ll]);
     }
     const click = e => { L.DomEvent.stop(e); showStation(s); };
     const cw = Math.max(4, Math.min(...circles.map(c => c.r)) * 1.1);
