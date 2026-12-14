@@ -169,7 +169,10 @@ function dropDoubles(segs) {
       // detours with trains of their own: Karlsruhe's main line would be moved onto the Stadtbahn's street track.)
       const lineSet = new Set(segs[si].s.flatMap(([, ls]) => ls));
       const redundant = lens[si] <= DETOUR && path.every(sj => { const on = new Set(segs[sj].s.flatMap(([, ls]) => ls)); return [...lineSet].every(l => on.has(l)); });
-      if (!redundant && (pathLen > lens[si] * RATIO + 150 || maxSep(segs[si].ll, pts) > SEP || maxSep(pts, segs[si].ll) > SEP)) continue;
+      // a doubled strand is the same lines on two tracks: every piece of the other way carries some of its lines
+      // (an S-Bahn on its own tracks beside the main line is not a double and keeps its bundle)
+      const shares = path.every(sj => segs[sj].s.some(([, ls]) => ls.some(l => lineSet.has(l))));
+      if (!redundant && (!shares || pathLen > lens[si] * RATIO + 150 || maxSep(segs[si].ll, pts) > SEP || maxSep(pts, segs[si].ll) > SEP)) continue;
       for (const sj of path) segs[sj] = { ...segs[sj], s: mergeS(segs[sj].s, segs[si].s) };
       dead.add(si); changed = true;
     }

@@ -33,7 +33,7 @@ export function collapseTracks(groups, segments, cfg) {
       // tracks above them (Stuttgart Hbf, where the S-Bahn tunnel runs ~100 m from the platforms)
       if (seg.tun && seg.s.every(([g]) => groups[g].c === 'sbahn')) k += '|tunnel';
       // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, cleanup: c.cleanup ?? true, join: c.join ? { key: groups[e[0]].c, tol: c.join, cleanup: c.cleanup ?? true } : null, strokes: [] });
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, cleanup: c.cleanup ?? true, join: c.join ? { key: c.joinKey || groups[e[0]].c, tol: c.join, cleanup: c.cleanup ?? true } : null, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
