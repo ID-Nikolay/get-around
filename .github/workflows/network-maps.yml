@@ -67,6 +67,7 @@ jobs:
             ls -la "$out"
             echo "::endgroup::"
           done
+          node network/index.mjs
       - name: Save the results
         run: |
           git config user.name "github-actions[bot]"

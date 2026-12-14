@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network maps · Get Around</title>
+<meta name="description" content="Metro, suburban railway and light rail network maps — geographic and schematic — made from OpenStreetMap data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap">
+<style>
+  :root { --bg: #0d1117; --fg: #e8edf3; --muted: #8b97a6; --card: #161c25; --line: #273142; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; }
+  header { width: min(100%, 900px); display: flex; align-items: center; gap: 14px; padding: 18px 16px 6px; }
+  header .flag { width: 42px; height: 28px; border-radius: 3px; overflow: hidden; flex: none; box-shadow: 0 0 0 1px #ffffff22; }
+  header h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+  header .sub { font-size: 12px; font-weight: 700; letter-spacing: 2.5px; color: var(--muted); text-transform: uppercase; }
+  header .sub b { color: var(--fg); }
+  header .grow { flex: 1; }
+  select, button { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button.on { background: #2f6fde; border-color: #2f6fde; }
+  main { width: min(100%, 900px); flex: 1; display: flex; flex-direction: column; padding: 0 16px; min-height: 0; }
+  #stage { flex: 1; min-height: 360px; position: relative; }
+  svg#map { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; }
+  .controls input[type=range] { flex: 1; min-width: 140px; accent-color: #2f6fde; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 10px; }
+  .legend span { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 5px; }
+  footer { width: min(100%, 900px); padding: 4px 16px 14px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
+  footer a { color: var(--muted); }
+  .stn-label { font-size: 9px; fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+  #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="flag" id="flag"></div>
+  <div><h1 id="title">Network map</h1><div class="sub" id="sub"><b>Geographic</b> vs schematic</div></div>
+  <div class="grow"></div>
+  <select id="city" aria-label="City"></select>
+</header>
+<main>
+  <div id="stage"><svg id="map" role="img" aria-label="Network map"></svg><div id="msg">Loading…</div></div>
+  <div class="controls">
+    <button id="geo" class="on">Geographic</button>
+    <button id="sch">Schematic</button>
+    <button id="play" aria-label="Play the animation">▶ Play</button>
+    <input type="range" id="t" min="0" max="1000" value="0" aria-label="Geographic to schematic">
+  </div>
+  <div class="legend" id="legend"></div>
+</main>
+<footer>
+  <span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · schematic layout made with <a href="https://github.com/ad-freiburg/loom">LOOM</a></span>
+  <a href="./">← Get Around map</a>
+</footer>
+<script src="network.js"></script>
+</body>
+</html>
