@@ -23,10 +23,20 @@ export const STATES = [
   { code: 'CH-SG', id: 'ch-sg', name: 'St. Gallen', ownColours: true },
   { code: 'CH-GR', id: 'ch-gr', name: 'Graubünden', ownColours: true, bbox: [46.10, 8.60, 47.10, 10.55] },   // to Tirano (Bernina line)
   { code: 'LI', id: 'li', name: 'Liechtenstein', ownColours: true },
+  // Slovakia, Czechia and Hungary next to Austria (#24, 14.12.2026). Their regions go up to 18.2° E, past the main
+  // box, so each has its own box. Czech kraje and Hungarian counties are not admin level 4 in OSM: anyLevel picks
+  // the region by its ISO code alone
+  { code: 'SK-BL', id: 'sk-bl', name: 'Bratislava', ownColours: true, bbox: [47.90, 16.80, 48.40, 17.40] },
+  { code: 'SK-TA', id: 'sk-ta', name: 'Trnava', ownColours: true, bbox: [47.70, 16.80, 48.95, 18.20] },
+  { code: 'CZ-64', id: 'cz-64', name: 'Jihomoravský kraj', ownColours: true, anyLevel: true, bbox: [48.55, 15.50, 49.65, 17.70] },
+  { code: 'CZ-31', id: 'cz-31', name: 'Jihočeský kraj', ownColours: true, anyLevel: true, bbox: [48.55, 13.50, 49.65, 15.65] },
+  { code: 'HU-GS', id: 'hu-gs', name: 'Győr-Moson-Sopron', ownColours: true, anyLevel: true, bbox: [47.25, 16.55, 48.00, 17.95] },
+  { code: 'HU-VA', id: 'hu-va', name: 'Vas', ownColours: true, anyLevel: true, bbox: [46.75, 16.10, 47.45, 17.30] },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
 export const areaOf = code => code.includes('-')
-  ? `area["ISO3166-2"="${code}"]["admin_level"="4"]->.a;`
+  ? (STATES.find(s => s.code === code)?.anyLevel ? `area["ISO3166-2"="${code}"]["boundary"="administrative"]->.a;`
+    : `area["ISO3166-2"="${code}"]["admin_level"="4"]->.a;`)
   : `area["ISO3166-1"="${code}"]["admin_level"="2"]->.a;`;
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
@@ -124,7 +134,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
@@ -135,6 +145,11 @@ export const CITY_BUS_OPERATORS = [
   [/rhein-neckar-verkehr|\brnv\b/i, 'rnv Rhein-Neckar'],
   [/^SWU\b|stadtwerke ulm/i, 'SWU Ulm'],
   [/tübus/i, 'TüBus Tübingen'],
+  [/dopravný podnik bratislava|\bDPB\b/i, 'DPB Bratislava'],
+  [/dopravní podnik města brna|\bDPMB\b/i, 'DPMB Brno'],
+  [/dopravní podnik města české budějovice|\bDPMČB\b/i, 'DPMČB České Budějovice'],
+  [/dopravní podnik města znojma|znojemská dopravní/i, 'MHD Znojmo'],
+  [/arriva trnava.*mhd|mhd trnava/i, 'MHD Trnava'],
   [/reutlinger stadtverkehr|\bRSV\b/i, 'Stadtbus Reutlingen'],
   [/^LVL\b|ludwigsburger verkehrslinien/i, 'LVL Ludwigsburg'],
   [/verkehrsbetrieb esslingen|\bSVE\b/i, 'Stadtbus Esslingen'],
