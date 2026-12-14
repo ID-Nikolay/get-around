@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T07:18:50.796Z",
+ "generated": "2026-12-14T10:22:28.071Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -104,7 +104,7 @@
    "id": "bus-ooe",
    "label": "Bus — Oberösterreich",
    "file": "bus-ooe.json",
-   "bytes": 1070927,
+   "bytes": 1070754,
    "routes": 1313,
    "skippedReplacement": 17,
    "segments": 5046,
@@ -144,17 +144,17 @@
    "id": "bus-tirol",
    "label": "Bus — Tirol",
    "file": "bus-tirol.json",
-   "bytes": 735031,
+   "bytes": 745727,
    "routes": 891,
    "skippedReplacement": 0,
-   "segments": 3276,
-   "stations": 3245
+   "segments": 3310,
+   "stations": 3252
   },
   {
    "id": "bus-vbg",
    "label": "Bus — Vorarlberg",
    "file": "bus-vbg.json",
-   "bytes": 362250,
+   "bytes": 363268,
    "routes": 445,
    "skippedReplacement": 0,
    "segments": 1552,
@@ -164,7 +164,7 @@
    "id": "bus-by-obb",
    "label": "Bus — Oberbayern",
    "file": "bus-by-obb.json",
-   "bytes": 2387427,
+   "bytes": 2391172,
    "routes": 6662,
    "skippedReplacement": 15,
    "segments": 13655,
@@ -174,10 +174,10 @@
    "id": "bus-by-ndb",
    "label": "Bus — Niederbayern",
    "file": "bus-by-ndb.json",
-   "bytes": 1124195,
+   "bytes": 1127358,
    "routes": 1533,
    "skippedReplacement": 2,
-   "segments": 5383,
+   "segments": 5386,
    "stations": 5333
   },
   {
@@ -194,71 +194,81 @@
    "id": "bus-by-ofr",
    "label": "Bus — Oberfranken",
    "file": "bus-by-ofr.json",
-   "bytes": 468659,
+   "bytes": 471377,
    "routes": 1096,
    "skippedReplacement": 3,
-   "segments": 2607,
+   "segments": 2608,
    "stations": 1634
   },
   {
    "id": "bus-by-mfr",
    "label": "Bus — Mittelfranken",
    "file": "bus-by-mfr.json",
-   "bytes": 490918,
+   "bytes": 493582,
    "routes": 866,
    "skippedReplacement": 1,
-   "segments": 2972,
-   "stations": 2277
+   "segments": 2959,
+   "stations": 2293
   },
   {
    "id": "bus-by-ufr",
    "label": "Bus — Unterfranken",
    "file": "bus-by-ufr.json",
-   "bytes": 579954,
+   "bytes": 582289,
    "routes": 890,
    "skippedReplacement": 1,
-   "segments": 3223,
+   "segments": 3232,
    "stations": 2537
   },
   {
    "id": "bus-by-swb",
    "label": "Bus — Schwaben",
    "file": "bus-by-swb.json",
-   "bytes": 745252,
+   "bytes": 746060,
    "routes": 1717,
    "skippedReplacement": 3,
-   "segments": 4242,
+   "segments": 4235,
    "stations": 3460
   },
   {
    "id": "bus-bw-s",
    "label": "Bus — Stuttgart",
    "file": "bus-bw-s.json",
-   "bytes": 1556329,
+   "bytes": 1528965,
    "routes": 2143,
    "skippedReplacement": 1,
-   "segments": 9128,
+   "segments": 9135,
    "stations": 6469
   },
   {
    "id": "bus-bw-ka",
    "label": "Bus — Karlsruhe",
    "file": "bus-bw-ka.json",
-   "bytes": 904692,
+   "bytes": 884987,
    "routes": 1128,
    "skippedReplacement": 5,
-   "segments": 6287,
+   "segments": 6301,
    "stations": 3094
+  },
+  {
+   "id": "bus-bw-fr",
+   "label": "Bus — Freiburg",
+   "file": "bus-bw-fr.json",
+   "bytes": 1038733,
+   "routes": 2099,
+   "skippedReplacement": 6,
+   "segments": 6139,
+   "stations": 4510
   },
   {
    "id": "bus-bw-tue",
    "label": "Bus — Tübingen",
    "file": "bus-bw-tue.json",
-   "bytes": 870380,
-   "routes": 1097,
-   "skippedReplacement": 0,
-   "segments": 4008,
-   "stations": 4090
+   "bytes": 788898,
+   "routes": 1047,
+   "skippedReplacement": 3,
+   "segments": 3839,
+   "stations": 3938
   }
  ],
  "planned": [
@@ -288,7 +298,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 7493,
+ "lines": 8099,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
