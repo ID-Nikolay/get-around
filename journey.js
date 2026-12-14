@@ -6,13 +6,23 @@
 (() => {
   // ---------- service adapter ----------
   const BASE = 'https://api.transitous.org/api';
-  const get = async (path, params) => {
+  const get = async (path, params, retry = 1) => {
     const u = new URL(BASE + path);
     for (const [k, v] of Object.entries(params)) if (v != null && v !== '') u.searchParams.set(k, v);
-    const r = await fetch(u, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
+    try {
+      const r = await fetch(u, { headers: { Accept: 'application/json' } });
+      if (r.status >= 500 && retry) throw new Error(`HTTP ${r.status}`);   // a busy server: one more try below
+      if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { final: true });
+      return r.json();
+    } catch (e) {
+      if (!retry || e.final) throw e;
+      await new Promise(res => setTimeout(res, 1500));
+      return get(path, params, retry - 1);
+    }
   };
+  // fallback when Transitous is down or finds nothing (#22): the same trip in Google Maps (documented URL, any country)
+  const elsewhere = (from, to) => from && to
+    ? ` <a href="https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&travelmode=transit" target="_blank" rel="noopener">Try this trip in Google Maps</a>.` : '';
   const api = {
     // next departures at a station (by position: the stop there and the stops the service considers the same station)
     departures: (lat, lon, n = 14) => get('/v6/stoptimes', { center: `${lat},${lon}`, radius: 200, exactRadius: false, n, language: 'de' }),
@@ -132,11 +142,11 @@
       const time = new Date($('#jr-time').value || Date.now()).toISOString();
       const res = await api.plan(chosen.from, chosen.to, time, $('#jr-arr').value === '1');
       plans = (res.itineraries || []).slice(0, 5);
-      if (!plans.length) { out.innerHTML = '<p class="jr-wait">No connection found.</p>' + SOURCES; route.clearLayers(); return; }
+      if (!plans.length) { out.innerHTML = `<p class="jr-wait">No connection found.${elsewhere(chosen.from, chosen.to)}</p>` + SOURCES; route.clearLayers(); return; }
       out.innerHTML = plans.map((it, k) => `<button type="button" class="jr-it" data-k="${k}"><span class="tt">${hhmm(it.startTime)} – ${hhmm(it.endTime)}</span><span class="du">${mins(it.duration)} · ${it.transfers} change${it.transfers === 1 ? '' : 's'}</span><span class="legs">${it.legs.filter(l => l.mode !== 'WALK').map(l => chip(l.routeShortName || l.displayName, l.mode, l.routeColor)).join('')}</span></button>`).join('')
         + '<div id="jr-detail"></div>' + SOURCES;
       out.querySelectorAll('.jr-it').forEach(b => b.onclick = () => showDetail(+b.dataset.k));
       showDetail(0);
-    } catch { out.innerHTML = '<p class="jr-wait">The journey planner is not available right now — please try again later.</p>'; }
+    } catch { out.innerHTML = `<p class="jr-wait">The journey planner is not available right now — please try again later.${elsewhere(chosen.from, chosen.to)}</p>`; }
   };
 })();
