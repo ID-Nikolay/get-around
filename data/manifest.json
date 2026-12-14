@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-13T08:01:13.783Z",
+ "generated": "2026-12-14T07:18:50.796Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -64,11 +64,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 956686,
-   "routes": 1077,
-   "skippedReplacement": 19,
-   "segments": 2201,
-   "stations": 3904
+   "bytes": 1425004,
+   "routes": 1704,
+   "skippedReplacement": 28,
+   "segments": 3561,
+   "stations": 5934
   },
   {
    "id": "bus-wien",
@@ -84,7 +84,7 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1656803,
+   "bytes": 1666525,
    "routes": 4812,
    "skippedReplacement": 7,
    "segments": 7280,
@@ -94,7 +94,7 @@
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 237970,
+   "bytes": 238020,
    "routes": 471,
    "skippedReplacement": 0,
    "segments": 1171,
@@ -104,7 +104,7 @@
    "id": "bus-ooe",
    "label": "Bus — Oberösterreich",
    "file": "bus-ooe.json",
-   "bytes": 1070885,
+   "bytes": 1070927,
    "routes": 1313,
    "skippedReplacement": 17,
    "segments": 5046,
@@ -134,11 +134,11 @@
    "id": "bus-sbg",
    "label": "Bus — Salzburg",
    "file": "bus-sbg.json",
-   "bytes": 450255,
+   "bytes": 452068,
    "routes": 379,
    "skippedReplacement": 0,
-   "segments": 1828,
-   "stations": 2319
+   "segments": 1836,
+   "stations": 2320
   },
   {
    "id": "bus-tirol",
@@ -224,10 +224,10 @@
    "id": "bus-by-swb",
    "label": "Bus — Schwaben",
    "file": "bus-by-swb.json",
-   "bytes": 745341,
+   "bytes": 745252,
    "routes": 1717,
    "skippedReplacement": 3,
-   "segments": 4244,
+   "segments": 4242,
    "stations": 3460
   },
   {
@@ -241,14 +241,24 @@
    "stations": 6469
   },
   {
+   "id": "bus-bw-ka",
+   "label": "Bus — Karlsruhe",
+   "file": "bus-bw-ka.json",
+   "bytes": 904692,
+   "routes": 1128,
+   "skippedReplacement": 5,
+   "segments": 6287,
+   "stations": 3094
+  },
+  {
    "id": "bus-bw-tue",
    "label": "Bus — Tübingen",
    "file": "bus-bw-tue.json",
-   "bytes": 879418,
-   "routes": 1111,
+   "bytes": 870380,
+   "routes": 1097,
    "skippedReplacement": 0,
-   "segments": 4034,
-   "stations": 4133
+   "segments": 4008,
+   "stations": 4090
   }
  ],
  "planned": [
@@ -278,7 +288,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 6849,
+ "lines": 7493,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
