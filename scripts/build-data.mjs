@@ -152,9 +152,10 @@ function classify(t) {
   const route = t.route;
   const ref = norm(t.ref);
   const name = norm(t.name);
+  // light rail (Stadtbahn): light-rail routes numbered like U or S lines — Stuttgart U1–U34, Karlsruhe S1–S81,
+  // Heilbronn S4 … (Vienna's U6 stays metro)
+  if (route === 'light_rail' && /^[US]\s?\d{1,2}[a-z]?$/i.test(ref) && !/wiener linien/i.test(t.operator || '')) return { cat: 'lightrail', ref: ref.replace(/\s/g, '').toUpperCase() };
   if (/^U\s?\d$/i.test(ref)) return { cat: 'ubahn', ref: ref.replace(/\s/g, '').toUpperCase() };
-  // Stuttgart Stadtbahn U12, U14 … (light rail with U numbers, like its U1–U9)
-  if (/^U\s?\d{2}$/i.test(ref) && (route === 'light_rail' || route === 'subway')) return { cat: 'ubahn', ref: ref.replace(/\s/g, '').toUpperCase() };
   if (/^CAT$/i.test(ref) || /city ?airport ?train/i.test(`${name} ${t.operator || ''}`)) return { cat: 'airport', ref: 'CAT' };
   if (route === 'subway') return { cat: 'ubahn', ref: ref || name };
   // buses first: Wiener Lokalbahnen also runs bus lines (e.g. 450), which are buses, not the Badner Bahn
@@ -164,7 +165,6 @@ function classify(t) {
     return { cat: coach?.match?.(t, ref || name) ? 'coach' : 'bus', ref: ref || name };
   }
   if (/^WLB$/i.test(ref) || /badner ?bahn|wiener lokalbahn/i.test(name + ' ' + (t.operator || ''))) return { cat: 'lokalbahn', ref: 'WLB' };
-  if (route === 'light_rail' && /^S\s?\d+[a-z]?$/i.test(ref)) return { cat: 'sbahn', ref: ref.replace(/\s/g, '').toUpperCase() };   // Karlsruhe Stadtbahn S1, S5 …
   if (route === 'light_rail') return { cat: 'lokalbahn', ref: ref || name };
   if (route === 'tram') return { cat: 'tram', ref: ref || name };
   if (route === 'bus' || route === 'trolleybus') return { cat: 'bus', ref: ref || name };
@@ -306,7 +306,7 @@ function lineFor(rel) {
   // states with ownColours (Baden-Württemberg): tram lines in their own OSM colour, if they have one (buses: per company)
   const col = (OWN_COLOURS.has(rel.id) && cat === 'tram' && osmColour(t)) || colourFor(cat, ref, t);
   // bus and tram lines of different systems are different lines even with the same number (Wiener Neustadt 6 ≠ St. Pölten LUP 6)
-  const city = cat === 'ubahn' ? (/münchen|mvg|swm/i.test(`${t.operator} ${t.network}`) ? 'muc|' : /nürnberg|vag|vgn/i.test(`${t.operator} ${t.network}`) ? 'nue|' : /stuttgart|ssb|vvs/i.test(`${t.operator} ${t.network}`) ? 'str|' : '') : '';
+  const city = cat === 'ubahn' || cat === 'lightrail' ? (/münchen|mvg|swm/i.test(`${t.operator} ${t.network}`) ? 'muc|' : /nürnberg|vag|vgn/i.test(`${t.operator} ${t.network}`) ? 'nue|' : /stuttgart|ssb|vvs/i.test(`${t.operator} ${t.network}`) ? 'str|' : '') : '';
   const key = cat === 'rail' ? `rail|${ref}` : `${cat}|${city}${t.network || ''}|${cat === 'bus' || cat === 'tram' || cat === 'coach' ? systemFor(cat, ref, t).name + '|' : ''}${ref}`;
   if (!lineIndex.has(key)) {
     lineIndex.set(key, lines.length);

@@ -41,7 +41,8 @@
   // the map's colour for a line the service names, if the map knows it (same number, same kind); else the service's colour
   function lineColour(name, mode, fallback) {
     const r = String(name || '').trim(), c = MODE[mode];
-    const hit = lines.find(l => l.r === r && (l.c === c || (c === 'rail' && (l.c === 'sbahn' || l.c === 'rail')) || (mode === 'SUBURBAN' && l.c === 'sbahn')));
+    const hit = lines.find(l => l.r === r && (l.c === c || (c === 'rail' && (l.c === 'sbahn' || l.c === 'rail')) || (mode === 'SUBURBAN' && l.c === 'sbahn')))
+      || lines.find(l => l.r === r && l.c === 'lightrail' && /^(SUBWAY|TRAM|SUBURBAN|RAIL|REGIONAL_RAIL)$/.test(mode));   // Stadtbahn lines come as any of these
     if (hit) return hit.col;
     if (/^S\s?\d/.test(r)) return lines.find(l => l.c === 'sbahn' && l.r === r.replace(/\s/g, ''))?.col || '#0a74b9';
     return fallback ? '#' + String(fallback).replace('#', '') : (cats[c]?.colour || '#555');

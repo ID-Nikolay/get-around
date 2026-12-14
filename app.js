@@ -1,10 +1,11 @@
 // Get Around — map app
 // No wrapping block: ski.js and journey.js use this file's globals (map, $, esc, store, lines, cats, showStation …).
-const CAT_ORDER = ['coach', 'bus', 'tram', 'lokalbahn', 'rail', 'airport', 'sbahn', 'ubahn']; // bottom → top
-const CAT_DEFAULT = { coach: false, bus: false, tram: true, lokalbahn: true, rail: true, airport: true, sbahn: true, ubahn: true };
-const CAT_MINZOOM = { coach: 9, bus: 12, tram: 11, lokalbahn: 8, rail: 7, airport: 8, sbahn: 8, ubahn: 10 };
-const CAT_WIDTH = { coach: .6, bus: .6, tram: .75, lokalbahn: .9, rail: 1, airport: 1, sbahn: 1, ubahn: 1.15 };
-const RAPID = new Set(['rail', 'airport', 'sbahn', 'ubahn', 'lokalbahn']);
+// ubahn = Metro, sbahn = Suburban railway, lightrail = Light rail (Stadtbahn); labels come from the data (config.mjs)
+const CAT_ORDER = ['coach', 'bus', 'tram', 'lokalbahn', 'lightrail', 'rail', 'airport', 'sbahn', 'ubahn']; // bottom → top
+const CAT_DEFAULT = { coach: false, bus: false, tram: true, lokalbahn: true, lightrail: true, rail: true, airport: true, sbahn: true, ubahn: true };
+const CAT_MINZOOM = { coach: 9, bus: 12, tram: 11, lokalbahn: 8, lightrail: 10, rail: 7, airport: 8, sbahn: 8, ubahn: 10 };
+const CAT_WIDTH = { coach: .6, bus: .6, tram: .75, lokalbahn: .9, lightrail: 1.05, rail: 1, airport: 1, sbahn: 1, ubahn: 1.15 };
+const RAPID = new Set(['rail', 'airport', 'sbahn', 'ubahn', 'lokalbahn', 'lightrail']);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -436,7 +437,7 @@ function stationTier(s) {
     const l = lines[li]; if (!l || !enabled[l.c]) continue;
     if (RAPID.has(l.c)) {
       rapid++;
-      if (l.c === 'ubahn') ubahn++;
+      if (l.c === 'ubahn' || l.c === 'lightrail') ubahn++;   // light rail hubs rank like metro ones
       if (l.c !== 'rail') modes.add(l.c);
       else if (LONG_TRAIN.test(l.r) || FAST_REGIONAL.test(l.r)) { modes.add('rail'); fast = true; long ||= LONG_TRAIN.test(l.r); }
     } else { other.add(li); if (l.c === 'tram') tram = true; }
@@ -541,7 +542,7 @@ function drawStations() {
 // Small line bullets (U6, S45, 49, 13A) on the strokes, so the network can be read without clicking: one per stretch of
 // line, at least ~300 px apart for the same line, never over a station name or another bullet. Trams from zoom 14,
 // buses from zoom 16; the combined intercity & regional network has no line names to show.
-const TAG_MINZOOM = { ubahn: 10, sbahn: 10, airport: 11, lokalbahn: 11, tram: 14, bus: 16, coach: 13 };
+const TAG_MINZOOM = { ubahn: 10, sbahn: 10, lightrail: 11, airport: 11, lokalbahn: 11, tram: 14, bus: 16, coach: 13 };
 function drawLineTags(placed, z) {
   const b = map.getBounds(), size = map.getSize(), seen = new Map();   // line → points where it is already tagged
   const cand = [];
