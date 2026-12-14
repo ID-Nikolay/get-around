@@ -457,12 +457,13 @@ function buildPack(json, keepRel) {
   const bySig = new Map();
   for (const [wid, u] of wayUse) {
     const sig = [...u.entries()].map(([g, s]) => [g, [...s].sort((a, b) => a - b)]).sort((a, b) => a[0] - b[0]);
-    const k = JSON.stringify(sig);
-    if (!bySig.has(k)) bySig.set(k, { sig, ways: [] });
-    bySig.get(k).ways.push(ways.get(wid));
+    const w = ways.get(wid), tun = /^(yes|building_passage|covered)$/.test(w?.tags?.tunnel || '');   // tunnels chained apart
+    const k = JSON.stringify(sig) + (tun ? '|tunnel' : '');
+    if (!bySig.has(k)) bySig.set(k, { sig, tun, ways: [] });
+    bySig.get(k).ways.push(w);
   }
   const segments = [];
-  for (const { sig, ways: ws } of bySig.values()) {
+  for (const { sig, tun, ways: ws } of bySig.values()) {
     const ends = new Map(); // nodeId → [way]
     const addEnd = (nid, w) => { if (!ends.has(nid)) ends.set(nid, []); ends.get(nid).push(w); };
     for (const w of ws) { addEnd(w.nodes[0], w); addEnd(w.nodes[w.nodes.length - 1], w); }
@@ -486,7 +487,7 @@ function buildPack(json, keepRel) {
       const chain = coordsOf(w);
       extend(chain, w.nodes[w.nodes.length - 1], false);
       extend(chain, w.nodes[0], true);
-      segments.push({ ll: chain, s: sig });
+      segments.push({ ll: chain, s: sig, tun });
     }
   }
 
@@ -503,6 +504,31 @@ function buildPack(json, keepRel) {
     const r = rank[st.cat];
     c.names.set(st.name, (c.names.get(st.name) || 0) + r * 10 + 1);
   }
+  // one station for stops of the same place under different names: "Hauptbahnhof (Arnulf-Klett-Platz)" (Stadtbahn) and
+  // "Stuttgart Hauptbahnhof (tief)" (S-Bahn) join "Stuttgart Hauptbahnhof" — same name once the town in front, a
+  // bracket at the end and "tief/oben" are left out, and within 500 m
+  const core = n => norm(n).toLowerCase().replace(/\bhbf\b\.?/g, 'hauptbahnhof').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+(tief|oben|unten)$/, '').trim();
+  const sameCore = (a, b) => a === b || (b.length >= 6 && a.endsWith(' ' + b) && !a.slice(0, -b.length - 1).includes(' ')) || (a.length >= 6 && b.endsWith(' ' + a) && !b.slice(0, -a.length - 1).includes(' '));
+  for (const c of clusters) c.cores = new Set([...c.names.keys()].map(core));
+  const gone = new Set();
+  const big = clusters.slice().sort((x, y) => y.cnt - x.cnt), cgrid = new Map(), ck = (a, o) => Math.floor(a / 0.005) + ',' + Math.floor(o / 0.008);
+  for (const c of clusters) { const k = ck(c.lat, c.lon); if (!cgrid.has(k)) cgrid.set(k, []); cgrid.get(k).push(c); }
+  for (const c of big) {
+    if (gone.has(c)) continue;
+    const ci = Math.floor(c.lat / 0.005), cj = Math.floor(c.lon / 0.008), near = [];
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) near.push(...(cgrid.get((ci + di) + ',' + (cj + dj)) || []));
+    for (const d of near) {
+      if (d === c || gone.has(d)) continue;
+      if (distM([c.lat, c.lon], [d.lat, d.lon]) > 500) continue;
+      if (![...c.cores].some(x => [...d.cores].some(y => sameCore(x, y)))) continue;
+      c.lat = (c.lat * c.cnt + d.lat * d.cnt) / (c.cnt + d.cnt); c.lon = (c.lon * c.cnt + d.lon * d.cnt) / (c.cnt + d.cnt); c.cnt += d.cnt;
+      for (const l of d.lines) c.lines.add(l);
+      for (const [n, v] of d.names) c.names.set(n, (c.names.get(n) || 0) + v);
+      for (const x of d.cores) c.cores.add(x);
+      gone.add(d);
+    }
+  }
+  if (gone.size) clusters.splice(0, clusters.length, ...clusters.filter(c => !gone.has(c)));
   const displayName = c => {
     const fix = STATION_NAMES[c.k];
     if (typeof fix === 'string') return fix;

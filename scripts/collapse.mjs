@@ -28,7 +28,10 @@ export function collapseTracks(groups, segments, cfg) {
     for (const e of seg.s) {
       const c = cfg[groups[e[0]].c];
       if (!c) { rest.push(e); continue; }
-      const k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
+      let k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
+      // S-Bahn tunnels are merged on their own: next to a station they would otherwise be pulled onto the main-line
+      // tracks above them (Stuttgart Hbf, where the S-Bahn tunnel runs ~100 m from the platforms)
+      if (seg.tun && seg.s.every(([g]) => groups[g].c === 'sbahn')) k += '|tunnel';
       // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
       if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, join: c.join ? { key: groups[e[0]].c, tol: c.join } : null, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);

@@ -1,8 +1,8 @@
 // Last clean-up of the merged railway, S-Bahn, U-Bahn and Lokalbahn lines (not buses: they keep their streets).
 // After merging, big stations still showed loops, short dead ends, fans of single platform tracks and doubled
 // strands (Stuttgart Hbf, Karlsruhe Hbf, München Hbf …). Three steps, each keeps every line connected:
-//  1. station throats: junctions and line ends closer than D metres are one point; the short pieces between
-//     them (platform tracks, crossovers, loops) are dropped and the lines that enter meet at that point
+//  1. station throats: junctions and line ends joined by a piece of track shorter than D metres are one point; the
+//     short pieces between them (platform tracks, crossovers, loops) are dropped and the lines that enter meet there
 //  2. strokes are split where another stroke's end touches them part-way (so step 3 sees the connection)
 //  3. doubled strands: a short stroke that has a parallel way between the same two points (within SEP metres
 //     the whole way, at most RATIO × as long) is dropped and its lines are drawn on that way
@@ -63,12 +63,13 @@ function contract(segs) {
     segs.forEach((_, i) => { for (const e of [0, 1]) { const n = N.id(i, e); deg.set(n, (deg.get(n) || 0) + 1); } });
     const keyNodes = [...N.pos.keys()].filter(n => deg.get(n) !== 2);   // junctions and line ends
     const par = new Map(keyNodes.map(n => [n, n])); const f = n => { while (par.get(n) !== n) { par.set(n, par.get(par.get(n))); n = par.get(n); } return n; };
-    const C = D / 100000, grid = new Map();
-    for (const n of keyNodes) {
-      const p = N.pos.get(n), ci = Math.floor(p[0] / C), cj = Math.floor(p[1] / C);
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const m of grid.get((ci + di) + ',' + (cj + dj)) || []) if (dm(p, N.pos.get(m)) < D) par.set(f(n), f(m));
-      const k = ci + ',' + cj; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(n);
-    }
+    // only junctions joined by a short piece of track form one throat — not tracks that merely pass close by
+    // (Stuttgart Hbf: the S-Bahn tunnel runs under the main-line throat and must not be pulled into it)
+    segs.forEach((s, i) => {
+      const a = N.id(i, 0), b = N.id(i, 1);
+      if (a === b || !par.has(a) || !par.has(b)) return;
+      if (length(s.ll) < D * 1.5 && dm(N.pos.get(a), N.pos.get(b)) < D) par.set(f(a), f(b));
+    });
     const members = new Map();
     for (const n of keyNodes) { const r = f(n); if (!members.has(r)) members.set(r, []); members.get(r).push(n); }
     const cluster = new Map(), centre = new Map();
