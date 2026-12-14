@@ -196,7 +196,9 @@ function railLabel(ref, name) {
   // no product in the ref: take it from the name; otherwise it is a regional train ("131 St. Valentin - Kleinreifling" → R)
   if (!label) { const pm = name.match(/^(RJX|RJ|ICE|IC|EC|EN|NJ|CJX|REX|R|WB|D)\b\s*(\d+)?/); label = pm ? pm[0] : 'R'; }
   const m = label.match(/^([A-ZÖ]{1,4})\s*(\d+)/i);
-  if (m) label = m[2].length >= 3 ? m[1] : `${m[1]} ${m[2]}`;
+  // a line number (ICE 82, REX 3) is kept, a long train number is dropped (R 2345 → R) — except for Railjet, Nightjet,
+  // EuroCity and EuroNight, which are named with their number like on the departure boards (RJ 662, NJ 466, EC 113)
+  if (m) label = m[2].length >= 3 && !/^(RJX?|NJ|EC|EN)$/i.test(m[1]) ? m[1] : `${m[1].toUpperCase()} ${m[2]}`;
   if (/^westbahn$/i.test(label)) label = 'WB';
   return label;
 }
