@@ -5,7 +5,7 @@
 //   node scripts-ski/build-ski.mjs --from DIR use saved Overpass answers <DIR>/ski-<id>.json (tests)
 import fs from 'node:fs';
 import path from 'node:path';
-import { STATES, OVERPASS_ENDPOINTS } from '../scripts/config.mjs';
+import { STATES, OVERPASS_ENDPOINTS, areaOf } from '../scripts/config.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.join(ROOT, 'data', 'ski');
@@ -21,7 +21,7 @@ const DIFF = { novice: 0, easy: 1, intermediate: 2, advanced: 3, expert: 4, free
 // noArea: the box alone, without "inside the state" (that check is what makes Steiermark time out, even for tiny boxes);
 // lifts just across the border are then in two packs, drawn exactly on top of each other
 const query = (s, bb, noArea = false) => { const f = bb ? (noArea ? `(${bb.join(',')})` : `(area.a)(${bb.join(',')})`) : '(area.a)'; return `[out:json][timeout:900][maxsize:1073741824];
-${noArea ? '' : `area["ISO3166-2"="${s.code}"]["admin_level"="4"]->.a;`}
+${noArea ? '' : areaOf(s.code)}
 (
   way["aerialway"~"^(${LIFTS.join('|')})$"]${f};
   way["piste:type"="downhill"]${f};

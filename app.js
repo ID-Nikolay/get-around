@@ -737,8 +737,10 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
   try {
     manifest = await getJSON('data/manifest.json');
     { const at = manifest.states.filter(s => /^AT-/.test(s.code)), other = manifest.states.filter(s => !/^AT-/.test(s.code));   // "Österreich & Bayern"
-  const names = [...(at.length >= 9 ? ['Österreich'] : at.map(s => s.name)), ...other.map(s => s.name)];
-  $('#region').textContent = names.join(', ').replace(/, ([^,]*)$/, ' & $1'); }
+  const names = [...(at.length >= 9 ? ['Austria'] : at.map(s => s.name)), ...other.map(s => s.name)];
+  const all = names.join(', ').replace(/, ([^,]*)$/, ' & $1');
+  $('#region').textContent = names.length > 3 && at.length >= 9 ? 'Austria & neighbouring regions' : all;   // full list on hover
+  $('#region').title = all; }
     cats = manifest.categories;
     lines = await getJSON('data/lines.json');
     // data built before 14.12.2026 still has a Lokalbahn layer: show it as light rail

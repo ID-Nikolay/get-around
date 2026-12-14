@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { STATES, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
+import { STATES, areaOf as areaFor, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -28,7 +28,7 @@ const RAW = path.join(ROOT, '.cache');
 
 // ---------- Overpass ----------
 const bbox = BBOX.join(',');
-const areaOf = codes => `area["ISO3166-2"~"^(${codes.join('|')})$"]["admin_level"="4"]->.a;`;
+const areaOf = codes => areaFor(codes[0]);   // one state/canton/country per download (config.mjs)
 // Rail is downloaded state by state: smaller requests get through when the public servers are busy,
 // and a state that still fails falls back to its own last download.
 const queries = {};

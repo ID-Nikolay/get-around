@@ -19,11 +19,19 @@ export const STATES = [
   // OpenStreetMap (decision 13.12.2026); buses: one colour per city bus company, like Wiener Linien (14.12.2026)
   { code: 'DE-BW', id: 'bw', name: 'Baden-Württemberg', ownColours: true, busParts: [
     { id: 'bw-s', name: 'Stuttgart' }, { id: 'bw-ka', name: 'Karlsruhe' }, { id: 'bw-fr', name: 'Freiburg' }, { id: 'bw-tue', name: 'Tübingen' } ] },
+  // Switzerland's cantons next to Austria and Liechtenstein (#24); code without "-" = a whole country
+  { code: 'CH-SG', id: 'ch-sg', name: 'St. Gallen', ownColours: true },
+  { code: 'CH-GR', id: 'ch-gr', name: 'Graubünden', ownColours: true },
+  { code: 'LI', id: 'li', name: 'Liechtenstein', ownColours: true },
 ];
+// the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
+export const areaOf = code => code.includes('-')
+  ? `area["ISO3166-2"="${code}"]["admin_level"="4"]->.a;`
+  : `area["ISO3166-1"="${code}"]["admin_level"="2"]->.a;`;
 
 // Bounding box (south, west, north, east) used to clip geometry of long-distance
 // routes that leave the covered states (e.g. Railjets to Munich or Budapest).
-export const BBOX = [46.35, 7.45, 50.60, 17.20];    // all of Austria, Bavaria and Baden-Württemberg (west to the Rhine)
+export const BBOX = [46.10, 7.45, 50.60, 17.20];    // Austria, Bavaria, Baden-Württemberg, St. Gallen, Graubünden (south to Poschiavo), Liechtenstein
 
 export const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -113,7 +121,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
@@ -134,6 +142,9 @@ export const CITY_BUS_OPERATORS = [
   [/augsburger verkehrsgesellschaft/i, 'swa Augsburg'],
   [/hofer verkehrsbetriebe/i, 'Stadtbus Hof'],
   [/verkehrsbetriebsgesellschaft passau/i, 'Stadtbus Passau'],
+  [/verkehrsbetriebe st\.? ?gallen|\bVBSG\b/i, 'VBSG St. Gallen'],
+  [/chur ?bus|stadtbus chur/i, 'Stadtbus Chur'],
+  [/liemobil/i, 'LIEmobil'],
 ];
 export const CITY_OPERATOR = /^(?:Stadtwerke|Stadtverkehr|Stadtbus|Städtischer Verkehrsbetrieb|Stadt)\s+(.+?)(?:\s+(?:Holding|GmbH|mbH|AG|-\s).*)?$/i;
 // Systems that come out under several names → one name

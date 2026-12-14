@@ -1,6 +1,6 @@
 # Get Around
 
-An interactive map of the public transport network — trains, suburban railways (S-Bahn), metros (U-Bahn), light rail (Stadtbahn, Badner Bahn), trams and buses — covering **all of Austria** (all nine states), **Bavaria** and **Baden-Württemberg** (buses downloaded per Regierungsbezirk). Baden-Württemberg's bus and tram lines keep their own colours from OpenStreetMap; the Stuttgart Stadtbahn (U1–U34) is shown as U-Bahn, the Karlsruhe Stadtbahn (S1–S81) as S-Bahn. More neighbouring regions: #24.
+An interactive map of the public transport network — trains, suburban railways (S-Bahn), metros (U-Bahn), light rail (Stadtbahn, Badner Bahn), trams and buses — covering **all of Austria** (all nine states), **Bavaria** and **Baden-Württemberg** (buses downloaded per Regierungsbezirk), the Swiss cantons **St. Gallen** and **Graubünden**, and **Liechtenstein**. Baden-Württemberg's bus and tram lines keep their own colours from OpenStreetMap; the Stuttgart Stadtbahn (U1–U34) is shown as U-Bahn, the Karlsruhe Stadtbahn (S1–S81) as S-Bahn. More neighbouring regions: #24.
 
 ## What the map shows
 
