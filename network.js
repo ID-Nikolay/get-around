@@ -154,7 +154,9 @@
       const p = [s.geo[0] + (s.sch[0] - s.geo[0]) * k, s.geo[1] + (s.sch[1] - s.geo[1]) * k];
       const inter = new Set([...s.lines].map(l => model.lineInfo.get(l)?.label)).size > 1;
       el('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: inter ? 4.6 : 2.4, fill: '#fff', stroke: inter ? '#0d1117' : 'none', 'stroke-width': inter ? 1.6 : 0 }, gSt);
-      if (inter || s.terminus) { const tx = el('text', { x: (p[0] + 6).toFixed(1), y: (p[1] + 3).toFixed(1), class: 'stn-label' }, gLab); tx.textContent = s.short; }
+      // line ends always named; interchanges fade in as the map turns schematic (the real centre is too dense)
+      const op = s.terminus ? 1 : inter ? Math.max(0, (k - .6) / .4) : 0;
+      if (op > 0) { const tx = el('text', { x: (p[0] + 6).toFixed(1), y: (p[1] + 3).toFixed(1), class: 'stn-label', opacity: op.toFixed(2) }, gLab); tx.textContent = s.short; }
     }
     $('#t').value = Math.round(t * 1000);
     $('#geo').classList.toggle('on', t < .5); $('#sch').classList.toggle('on', t >= .5);
