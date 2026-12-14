@@ -439,18 +439,28 @@ function buildPack(json, keepRel) {
     if (!u.has(r.g)) u.set(r.g, new Set());
     u.get(r.g).add(r.li);
   }
+  // tracks left out (DROP_TRACKS): wholly inside a box and used only by intercity & regional trains. Their trains are
+  // drawn on the kept tracks of the box that already carry intercity & regional trains (the Railjets between Meidling
+  // and Matzleinsdorfer Platz move onto the Südbahn beside the S-Bahn instead of vanishing there)
+  const inBox = (w, b) => w?.geometry && w.geometry.every(g => g.lat >= b[0] && g.lat <= b[2] && g.lon >= b[1] && g.lon <= b[3]);
+  for (const { bbox: b } of DROP_TRACKS) {
+    const moved = new Map();
+    for (const [wid, u] of [...wayUse]) {
+      if (![...u.keys()].every(g => groups[g].c === 'rail') || !inBox(ways.get(wid), b)) continue;
+      for (const [g, ls] of u) { if (!moved.has(g)) moved.set(g, new Set()); ls.forEach(l => moved.get(g).add(l)); }
+      wayUse.delete(wid);
+    }
+    if (moved.size) for (const [wid, u] of wayUse) {
+      if (![...u.keys()].some(g => groups[g].c === 'rail') || !inBox(ways.get(wid), b)) continue;
+      for (const [g, ls] of moved) { if (!u.has(g)) u.set(g, new Set()); ls.forEach(l => u.get(g).add(l)); }
+    }
+  }
+
   // a track used by a Railjet or ICE is one high-speed (wine red) stroke carrying all its trains, not two strokes side by side
   const hs = groups.findIndex(g => g.c === 'rail' && g.col === HIGH_SPEED.colour);
   if (hs >= 0) for (const u of wayUse.values()) {
     if (!u.has(hs)) continue;
     for (const [g, ls] of [...u]) if (g !== hs && groups[g].c === 'rail') { ls.forEach(l => u.get(hs).add(l)); u.delete(g); }
-  }
-
-  // tracks left out (DROP_TRACKS): wholly inside a box and used only by intercity & regional trains
-  for (const [wid, u] of [...wayUse]) {
-    const w = ways.get(wid); if (!w?.geometry) continue;
-    if (![...u.keys()].every(g => groups[g].c === 'rail')) continue;
-    if (DROP_TRACKS.some(({ bbox: b }) => w.geometry.every(g => g.lat >= b[0] && g.lat <= b[2] && g.lon >= b[1] && g.lon <= b[3]))) wayUse.delete(wid);
   }
 
   // --- merge ways with identical signature into chains ---
@@ -618,6 +628,48 @@ function tidyRail(groups, segs, stations) {
 // Replace the current versions of the routes in `pick` (same relation, or same S-Bahn/CAT line) with `pick`.
 // Old ways: reuse the current way when the track is unchanged (so shared tracks stay one stroke);
 // otherwise keep the old geometry under a separate id.
+// A track of an older version (planned / pre-closure lines) that has been re-mapped since: its points are moved onto
+// today's track where one runs within SNAP_OLD metres, with today's bends in between. Otherwise the old line runs a few
+// metres beside today's trains, is not merged with them and parts of it fall away (S80 Verbindungsbahn, 14.12.2026).
+const SNAP_OLD = 25;
+let railIndex = null;
+function snapToCurrent(geom, cWays) {
+  if (!railIndex) {
+    railIndex = { cells: new Map(), ways: [] };
+    for (const w of cWays.values()) {
+      if (!w.geometry || !/^(rail|light_rail|subway|narrow_gauge)$/.test(w.tags?.railway || '')) continue;
+      const wi = railIndex.ways.push(w.geometry.map(g => [g.lat, g.lon])) - 1, pts = railIndex.ways[wi];
+      for (let k = 1; k < pts.length; k++) {
+        const key = `${Math.floor((pts[k][0] + pts[k - 1][0]) / 2 / 0.001)}|${Math.floor((pts[k][1] + pts[k - 1][1]) / 2 / 0.0015)}`;
+        if (!railIndex.cells.has(key)) railIndex.cells.set(key, []);
+        railIndex.cells.get(key).push([wi, k]);
+      }
+    }
+  }
+  const near = p => {
+    const ci = Math.floor(p[0] / 0.001), cj = Math.floor(p[1] / 0.0015);
+    let best = null;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const [wi, k] of railIndex.cells.get(`${ci + di}|${cj + dj}`) || []) {
+      const pts = railIndex.ways[wi], c = closestOnSeg(toXY(p, p), toXY(pts[k - 1], p), toXY(pts[k], p));
+      if (c.d <= SNAP_OLD && (!best || c.d < best.d)) best = { d: c.d, wi, k, q: toLL(c.q, p) };
+    }
+    return best;
+  };
+  const pts = geom.map(g => [g.lat, g.lon]), out = [];
+  let prev = null;
+  for (const p of pts) {
+    const n = near(p);
+    if (n && prev && prev.wi === n.wi && prev.k !== n.k) {   // same track: take today's bends in between
+      const way = railIndex.ways[n.wi];
+      if (n.k > prev.k) for (let k = prev.k; k < n.k; k++) out.push(way[k]);
+      else for (let k = prev.k - 1; k >= n.k; k--) out.push(way[k]);
+    }
+    out.push(n ? n.q : p);
+    prev = n;
+  }
+  return out.map(([lat, lon]) => ({ lat: +lat.toFixed(7), lon: +lon.toFixed(7) }));
+}
+
 function swapIn(cur, pick, oNodes, oWays) {
   const refKey = t => { const c = classify(t); return `${c.cat}|${t.network || ''}|${c.ref}`; };
   const ids = new Set(pick.map(r => r.id));
@@ -636,7 +688,7 @@ function swapIn(cur, pick, oNodes, oWays) {
     if (m.type !== 'way' || remap.has(m.ref) || !oWays.has(m.ref)) continue;
     const w = oWays.get(m.ref), c = cWays.get(m.ref);
     if (c && c.nodes.join() === w.nodes.join()) remap.set(m.ref, m.ref);
-    else { const id = -m.ref; remap.set(m.ref, id); out.push({ ...w, id }); }
+    else { const id = -m.ref; remap.set(m.ref, id); out.push({ ...w, id, geometry: snapToCurrent(w.geometry, cWays) }); }
   }
   for (const [id, n] of oNodes) if (!cNodes.has(id)) out.push(n);
   for (const r of pick) out.push({ ...r, members: r.members.map(m => m.type === 'way' && remap.has(m.ref) ? { ...m, ref: remap.get(m.ref) } : m) });
