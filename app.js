@@ -346,7 +346,7 @@ function topCat(s) { let best = null; for (const li of s.l) { const l = lines[li
 // onto its drawn stroke, lines that cross at the station meet at the crossing, points that touch
 // merge into one circle big enough to cover every stroke, and separate points get a connector.
 const CELL_LAT = 0.004, CELL_LON = 0.006;
-const LINK_MAX = 150;   // metres: longest connector drawn between two parts of one station
+const LINK_MAX = 400;   // metres: longest connector drawn between two parts of one station (Wien Meidling U6 ↔ S-Bahn, Wien Hbf U1 ↔ platforms ~250 m)
 const edgeGrid = new Map(); // "i,j" → [[seg, k]]  (edge k = seg.ll[k] → seg.ll[k+1])
 let projEpoch = 0;
 function indexSegments(pack) {
