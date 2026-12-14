@@ -1,0 +1,78 @@
+# Network map editions (#25, #26): builds the LOOM tools (github.com/ad-freiburg/loom, GPL-3 — used only as a
+# separate program here, nothing of it is copied into this repository) and makes the geographic and the schematic
+# network map of a city from our map data. Started by hand; results go to data/network/<city>/.
+name: Build network maps
+
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: 'City id from network/cities.mjs (wien, muenchen, …) or "all"'
+        default: 'wien'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: network-maps
+  cancel-in-progress: false
+
+env:
+  LOOM_COMMIT: 1e4757838104d1e4d22186c9b77d5fc4b98681a0   # pinned LOOM version
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore LOOM tools
+        id: loomcache
+        uses: actions/cache@v4
+        with:
+          path: loom-bin
+          key: loom-${{ env.LOOM_COMMIT }}
+      - name: Build LOOM tools
+        if: steps.loomcache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libzip-dev zlib1g-dev
+          git clone -q https://github.com/ad-freiburg/loom /tmp/loom
+          cd /tmp/loom && git checkout -q "$LOOM_COMMIT" && git submodule update -q --init --recursive
+          mkdir build && cd build && cmake .. -DCMAKE_BUILD_TYPE=Release > /dev/null
+          make -j4 topo loom octi transitmap
+          mkdir -p "$GITHUB_WORKSPACE/loom-bin"
+          cp $(find . -maxdepth 2 -type f -perm -u+x \( -name topo -o -name loom -o -name octi -o -name transitmap \)) "$GITHUB_WORKSPACE/loom-bin/"
+          ls -la "$GITHUB_WORKSPACE/loom-bin"
+      - name: Make the network maps
+        env:
+          CITY: ${{ inputs.city }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/loom-bin:$PATH"
+          if [ "$CITY" = "all" ]; then
+            CITIES=$(node -e "import('./network/cities.mjs').then(m => console.log(m.CITIES.map(c => c.id).join(' ')))")
+          else
+            CITIES="$CITY"
+          fi
+          for c in $CITIES; do
+            echo "::group::$c"
+            out="data/network/$c"; mkdir -p "$out"
+            node network/export.mjs "$c" > "/tmp/$c-input.json"
+            topo < "/tmp/$c-input.json" | loom > "$out/geographic.json"
+            timeout 1800 octi < "$out/geographic.json" > "$out/schematic.json" || echo "::warning::octi failed for $c"
+            transitmap -l < "$out/geographic.json" > "$out/geographic.svg" || true
+            [ -s "$out/schematic.json" ] && transitmap -l < "$out/schematic.json" > "$out/schematic.svg" || true
+            ls -la "$out"
+            echo "::endgroup::"
+          done
+      - name: Save the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/network
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -q -m "Network maps: ${{ inputs.city }} (LOOM)"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 10; done
+          exit 1
