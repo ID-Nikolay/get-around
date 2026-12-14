@@ -18,8 +18,10 @@ const LIFTS = ['cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 
 const DIFF = { novice: 0, easy: 1, intermediate: 2, advanced: 3, expert: 4, freeride: 5, extreme: 5 };
 
 // bb (optional): only this box of the state — big states are downloaded in parts (one answer at once times out)
-const query = (s, bb) => { const f = bb ? `(area.a)(${bb.join(',')})` : '(area.a)'; return `[out:json][timeout:900][maxsize:1073741824];
-area["ISO3166-2"="${s.code}"]["admin_level"="4"]->.a;
+// noArea: the box alone, without "inside the state" (that check is what makes Steiermark time out, even for tiny boxes);
+// lifts just across the border are then in two packs, drawn exactly on top of each other
+const query = (s, bb, noArea = false) => { const f = bb ? (noArea ? `(${bb.join(',')})` : `(area.a)(${bb.join(',')})`) : '(area.a)'; return `[out:json][timeout:900][maxsize:1073741824];
+${noArea ? '' : `area["ISO3166-2"="${s.code}"]["admin_level"="4"]->.a;`}
 (
   way["aerialway"~"^(${LIFTS.join('|')})$"]${f};
   way["piste:type"="downhill"]${f};
@@ -37,7 +39,10 @@ async function download(s) {
   const seen = new Set(), elements = [];
   for (const [k, bb] of PARTS[s.id].entries()) {
     if (k && !FROM) await sleep(20000);
-    for (const e of (await part(s, `ski-${s.id}-${k + 1}`, bb, 0)).elements) if (!seen.has(e.type + e.id)) { seen.add(e.type + e.id); elements.push(e); }
+    let got;
+    try { got = await part(s, `ski-${s.id}-${k + 1}`, bb, 0); }
+    catch (e) { console.warn(`::warning::[ski-${s.id}-${k + 1}] could not be downloaded (${e.message.slice(0, 60)}); ${s.name} is built without this box`); continue; }   // the rest of the state is still shown
+    for (const e of got.elements) if (!seen.has(e.type + e.id)) { seen.add(e.type + e.id); elements.push(e); }
   }
   if (!elements.length) throw new Error('empty result');
   return { elements };
@@ -51,8 +56,8 @@ async function part(s, name, bb, depth) {
     console.log(`[${name}] using the download from ${new Date(fs.statSync(saved).mtimeMs).toISOString().slice(0, 10)}`);
     return JSON.parse(fs.readFileSync(saved, 'utf8'));
   }
-  if (FROM && fs.existsSync(path.join(FROM, `${name}.json`))) return overpass(name, query(s, bb), true);
-  try { return await overpass(name, query(s, bb), true, depth < 2 ? 1 : 3, depth < 2); }
+  if (FROM && fs.existsSync(path.join(FROM, `${name}.json`))) return overpass(name, query(s, bb, depth > 0), true);
+  try { return await overpass(name, query(s, bb, depth > 0), true, depth < 2 ? 1 : 3, depth < 2); }
   catch (e) {
     if (depth >= 2) throw e;
     console.warn(`[${name}] failed (${e.message.slice(0, 60)}); splitting it into 4 smaller boxes`);
