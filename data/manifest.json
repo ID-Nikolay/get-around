@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T22:20:59.982Z",
+ "generated": "2026-12-15T01:35:14.055Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -71,6 +71,36 @@
    "id": "li",
    "name": "Liechtenstein",
    "code": "LI"
+  },
+  {
+   "id": "sk-bl",
+   "name": "Bratislava",
+   "code": "SK-BL"
+  },
+  {
+   "id": "sk-ta",
+   "name": "Trnava",
+   "code": "SK-TA"
+  },
+  {
+   "id": "cz-64",
+   "name": "Jihomoravský kraj",
+   "code": "CZ-64"
+  },
+  {
+   "id": "cz-31",
+   "name": "Jihočeský kraj",
+   "code": "CZ-31"
+  },
+  {
+   "id": "hu-gs",
+   "name": "Győr-Moson-Sopron",
+   "code": "HU-GS"
+  },
+  {
+   "id": "hu-va",
+   "name": "Vas",
+   "code": "HU-VA"
   }
  ],
  "normalService": true,
@@ -79,27 +109,27 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1378342,
-   "routes": 1833,
-   "skippedReplacement": 28,
-   "segments": 4791,
-   "stations": 6249
+   "bytes": 1513793,
+   "routes": 2030,
+   "skippedReplacement": 29,
+   "segments": 5152,
+   "stations": 6890
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 693618,
+   "bytes": 734872,
    "routes": 1057,
    "skippedReplacement": 10,
-   "segments": 4149,
-   "stations": 3017
+   "segments": 4443,
+   "stations": 3032
   },
   {
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1683377,
+   "bytes": 1688456,
    "routes": 4812,
    "skippedReplacement": 7,
    "segments": 7400,
@@ -109,7 +139,7 @@
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 238531,
+   "bytes": 238727,
    "routes": 469,
    "skippedReplacement": 0,
    "segments": 1151,
@@ -119,7 +149,7 @@
    "id": "bus-ooe",
    "label": "Bus — Oberösterreich",
    "file": "bus-ooe.json",
-   "bytes": 1079887,
+   "bytes": 1080050,
    "routes": 1313,
    "skippedReplacement": 17,
    "segments": 5347,
@@ -199,11 +229,11 @@
    "id": "bus-by-opf",
    "label": "Bus — Oberpfalz",
    "file": "bus-by-opf.json",
-   "bytes": 522047,
+   "bytes": 541326,
    "routes": 975,
    "skippedReplacement": 0,
-   "segments": 2307,
-   "stations": 2713
+   "segments": 2451,
+   "stations": 2723
   },
   {
    "id": "bus-by-ofr",
@@ -314,6 +344,66 @@
    "skippedReplacement": 0,
    "segments": 152,
    "stations": 213
+  },
+  {
+   "id": "bus-sk-bl",
+   "label": "Bus — Bratislava",
+   "file": "bus-sk-bl.json",
+   "bytes": 201161,
+   "routes": 425,
+   "skippedReplacement": 1,
+   "segments": 1505,
+   "stations": 866
+  },
+  {
+   "id": "bus-sk-ta",
+   "label": "Bus — Trnava",
+   "file": "bus-sk-ta.json",
+   "bytes": 58274,
+   "routes": 180,
+   "skippedReplacement": 1,
+   "segments": 455,
+   "stations": 290
+  },
+  {
+   "id": "bus-cz-64",
+   "label": "Bus — Jihomoravský kraj",
+   "file": "bus-cz-64.json",
+   "bytes": 413180,
+   "routes": 637,
+   "skippedReplacement": 0,
+   "segments": 3007,
+   "stations": 994
+  },
+  {
+   "id": "bus-cz-31",
+   "label": "Bus — Jihočeský kraj",
+   "file": "bus-cz-31.json",
+   "bytes": 223895,
+   "routes": 240,
+   "skippedReplacement": 0,
+   "segments": 1122,
+   "stations": 808
+  },
+  {
+   "id": "bus-hu-gs",
+   "label": "Bus — Győr-Moson-Sopron",
+   "file": "bus-hu-gs.json",
+   "bytes": 119435,
+   "routes": 250,
+   "skippedReplacement": 0,
+   "segments": 701,
+   "stations": 462
+  },
+  {
+   "id": "bus-hu-va",
+   "label": "Bus — Vas",
+   "file": "bus-hu-va.json",
+   "bytes": 46110,
+   "routes": 67,
+   "skippedReplacement": 0,
+   "segments": 265,
+   "stations": 231
   }
  ],
  "planned": [
@@ -343,7 +433,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 8515,
+ "lines": 9389,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
