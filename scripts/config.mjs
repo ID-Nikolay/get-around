@@ -60,11 +60,15 @@ export const CATEGORIES = {
   lightrail: { label: 'Light rail',          colour: '#0f8a7e', combine: false },   // Stadtbahn systems (Stuttgart U1–U34, Karlsruhe S1–S81 …), Badner Bahn and other local railways
   rail:      { label: 'Intercity & regional', colour: '#2b2b2b', combine: true  },
   airport:   { label: 'City Airport Train',  colour: '#6cb33f', combine: false },
-  sbahn:     { label: 'Suburban railway',    colour: '#0a74b9', combine: false },   // S-Bahn
+  sbahn:     { label: 'Suburban railway',    colour: '#159dd9', combine: false },   // S-Bahn (one colour: SBAHN_COLOUR)
   ubahn:     { label: 'Metro',               colour: '#555555', combine: false },   // U-Bahn
 };
 
-// Fixed S-Bahn colours (override OpenStreetMap): S80 Hütteldorf – Aspern Nord in light purple (distinct from the U2's purple).
+// One colour for every suburban railway (S-Bahn), in every city, like Vienna's S-Bahn (decision 15.12.2026): lines of one
+// colour on the same track are drawn as one stroke, so the S-Bahn bundles (Mannheim, Munich, Nuremberg …) no longer
+// run as 6–8 colours side by side. The line names are on the badges along the lines.
+export const SBAHN_COLOUR = '#159dd9';
+// Fixed exceptions: S80 Hütteldorf – Aspern Nord in light purple (distinct from the U2's purple).
 export const SBAHN_COLOURS = { S80: '#b39ddb' };
 
 // Tracks left out: inside each box, tracks used only by intercity & regional trains are dropped (the main line there

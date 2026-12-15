@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { STATES, areaOf as areaFor, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
+import { STATES, areaOf as areaFor, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOUR, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -277,7 +277,7 @@ function colourFor(cat, ref, t) {
   if (cat === 'rail') return HIGH_SPEED.match.test(ref) ? HIGH_SPEED.colour : CATEGORIES.rail.colour; // combined network
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref] && /wiener linien|VOR/i.test(`${t.operator || ''} ${t.network || ''}`)) return UBAHN_COLOURS[ref];   // Vienna only
-  if (cat === 'sbahn' && SBAHN_COLOURS[ref] && /VOR|ÖBB|OEBB/i.test(`${t.network || ''} ${t.operator || ''}`)) return SBAHN_COLOURS[ref];   // Vienna region S-Bahn
+  if (cat === 'sbahn') return SBAHN_COLOURS[ref] && /VOR|ÖBB|OEBB/i.test(`${t.network || ''} ${t.operator || ''}`) ? SBAHN_COLOURS[ref] : SBAHN_COLOUR;   // one S-Bahn colour; S80 Vienna
   const c = osmColour(t);
   if (c) return c;
   if (cat === 'bus' && /^N/i.test(ref)) return '#2d2a6e'; // night buses

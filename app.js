@@ -60,11 +60,30 @@ async function getJSON(url, onBytes) {
 }
 const mb = n => (n / 1e6).toFixed(1) + ' MB';
 
+// One colour for every suburban railway, like Vienna's S-Bahn (SBAHN_COLOUR in scripts/config.mjs, 15.12.2026); only fixed
+// exceptions (the S80's light purple) keep theirs. The build does the same — this also covers data built before that:
+// S-Bahn groups are given the one colour and segments carrying several of them get one stroke with all their lines.
+const SBAHN_COLOUR = '#159dd9', SBAHN_KEEP = new Set(['#b39ddb']);
+function unifyColours(raw) {
+  const to = raw.groups.map((g, i) => i), first = new Map();
+  raw.groups.forEach((g, i) => {
+    if (g.c === 'sbahn' && !SBAHN_KEEP.has(g.col)) g.col = SBAHN_COLOUR;
+    const k = g.c + '|' + g.col; if (first.has(k)) to[i] = first.get(k); else first.set(k, i);
+  });
+  if (to.every((v, i) => v === i)) return;
+  for (const s of raw.segments) {
+    const m = new Map();
+    for (const [g, ls] of s.s) { const t = to[g]; if (!m.has(t)) m.set(t, new Set()); ls.forEach(l => m.get(t).add(l)); }
+    s.s = [...m].map(([g, ls]) => [g, [...ls]]);
+  }
+}
+
 async function loadPack(id) {
   if (packs.has(id)) return packs.get(id);
   const meta = manifest.packs.find(p => p.id === id);
   const raw = await getJSON('data/' + meta.file, n => setStatus(`Loading ${meta.label}… ${mb(n)}${meta.bytes ? ' of ' + mb(meta.bytes) : ''}`));
   for (const g of raw.groups) if (g.c === 'lokalbahn') g.c = 'lightrail';   // older data (see init)
+  unifyColours(raw);
   const pack = { id, groups: raw.groups, segments: raw.segments.map(s => ({ ll: decode(s.p), s: s.s })), stations: raw.stations };
   packs.set(id, pack);
   prepareSegments(pack);
@@ -135,14 +154,9 @@ function mergeStations(pack) {
 }
 
 
-// ---------- side-by-side order ----------
-// Strokes drawn side by side are offset relative to the direction a segment is stored in, so
-// (1) connected segments are turned to run the same way (otherwise colours swap sides at the joint), and
-// (2) the colours are ordered by where each line goes next: a line that turns off to the left is drawn
-//     on the left, so lines never cross each other where they part.
-function prepareSegments(pack) {
-  const segs = pack.segments, at = new Map();
-  // segment ends closer than 20 m are one junction (merged tracks do not always end on the exact same point)
+// segment ends closer than 20 m are one junction (merged tracks do not always end on the exact same point);
+// returns Map(seg → [junction at ll[0], junction at ll[last]])
+function clusterEnds(segs) {
   const kx = Math.cos(48.2 * Math.PI / 180), G = 0.0003;
   const ends = [], grid = new Map(), parent = [];
   const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
@@ -154,6 +168,160 @@ function prepareSegments(pack) {
     const key = gi + ',' + gj; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(i);
   } });
   const endKey = new Map(); segs.forEach((seg, n) => endKey.set(seg, [find(2 * n), find(2 * n + 1)]));
+  return endKey;
+}
+
+// ---------- smoothing ----------
+// Railway lines merged from several tracks bend where a joining track pulls the centre line sideways (a line joining a
+// bundle, a crossover): S-bends and kinks of 10–30 m, which look like spikes once several colours run side by side.
+// Railway lines (not trams and buses: they follow streets) are smoothed over about SMOOTH_SIGMA metres along the line,
+// straight on through junctions where the line carries on, and never moved more than SMOOTH_MAX metres off the track.
+const SMOOTH_CATS = new Set(['rail', 'airport', 'sbahn', 'ubahn', 'lightrail']);
+const SMOOTH_SIGMA = 30, SMOOTH_MAX = 20, SMOOTH_STEP = 10;
+function smoothSegments(pack, endKey) {
+  const segs = pack.segments.filter(s => s.ll.length >= 2 && s.s.every(([g]) => SMOOTH_CATS.has(pack.groups[g].c)));
+  if (!segs.length) return;
+  const o = segs[0].ll[0], M = 111195, kx = Math.cos(o[0] * Math.PI / 180);
+  const toXY = p => [(p[1] - o[1]) * kx * M, (p[0] - o[0]) * M], toLL = p => [o[0] + p[1] / M, o[1] + p[0] / (kx * M)];
+  const XY = new Map(segs.map(s => [s, s.ll.map(toXY)]));
+  // junctions: where the line carries on (the two railway strokes that continue each other best, bending less than 45°,
+  // the biggest bundle first), both sides are smoothed as one line; elsewhere (line ends, trams or buses meeting there)
+  // the ends stay where they are. Short pieces with both ends in one junction (crossovers in stations) move with it.
+  const J = new Map(), isRail = new Set(segs);
+  const jn = k => { if (!J.has(k)) J.set(k, { inc: [], inner: [], other: false }); return J.get(k); };
+  pack.segments.forEach(s => { const [k0, k1] = endKey.get(s);
+    if (!isRail.has(s)) { jn(k0).other = jn(k1).other = true; return; }
+    if (k0 === k1) { jn(k0).inner.push(s); return; }
+    jn(k0).inc.push({ seg: s, end: 0 }); jn(k1).inc.push({ seg: s, end: 1 });
+  });
+  const ptsFrom = (e, n) => { const P = XY.get(e.seg); return e.end === 0 ? P.slice(0, n) : P.slice(-n).reverse(); };   // from the junction outwards
+  for (const j of J.values()) {
+    j.thru = null;
+    if (j.other || j.inc.length < 2) continue;
+    const away = e => { const [a, b] = ptsFrom(e, 2), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+    let best = null, bv = 0;
+    for (let a = 0; a < j.inc.length; a++) for (let b = a + 1; b < j.inc.length; b++) {
+      const u = away(j.inc[a]), v = away(j.inc[b]), c = u[0] * v[0] + u[1] * v[1];
+      const score = c - (j.inc[a].seg.s.length + j.inc[b].seg.s.length) * 1e-3;
+      if (c < -0.707 && (best == null || score < bv)) { best = [j.inc[a], j.inc[b]]; bv = score; }
+    }
+    j.thru = best;
+  }
+  // the line beyond one end of seg where it carries on, from the junction outwards, up to `len` metres
+  const beyond = (seg, end, len) => {
+    const j = J.get(endKey.get(seg)[end]);
+    if (!j.thru || !j.thru.some(x => x.seg === seg && x.end === end)) return [];
+    const P = ptsFrom(j.thru.find(x => !(x.seg === seg && x.end === end)), Infinity), out = []; let d = 0;
+    for (let i = 1; i < P.length && d < len; i++) { d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); out.push(P[i]); }
+    return out;
+  };
+  const W = 3 * SMOOTH_SIGMA, out = new Map();
+  for (const seg of segs) {
+    const [k0, k1] = endKey.get(seg); if (k0 === k1) continue;
+    const own = XY.get(seg);
+    let head = beyond(seg, 0, W + SMOOTH_STEP), tail = beyond(seg, 1, W + SMOOTH_STEP);
+    // an end where the line does not carry on stays put; the line is mirrored beyond it (so the average is not pulled back)
+    const pinH = !head.length, pinT = !tail.length;
+    const mirror = (from, len) => { const out = [], q = from[0]; let d = 0; for (let i = 1; i < from.length && d < len; i++) { d += Math.hypot(from[i][0] - from[i - 1][0], from[i][1] - from[i - 1][1]); out.push([2 * q[0] - from[i][0], 2 * q[1] - from[i][1]]); } return out; };
+    if (pinH) head = mirror(own, W + SMOOTH_STEP);
+    if (pinT) tail = mirror(own.slice().reverse(), W + SMOOTH_STEP);
+    head.reverse();
+    const P = [...head, ...own, ...tail];
+    // nothing to do where the line bends gently everywhere (no turn sharper than 12° between neighbouring points)
+    let sharp = false;
+    for (let i = 1; i < P.length - 1 && !sharp; i++) {
+      const ux = P[i][0] - P[i - 1][0], uy = P[i][1] - P[i - 1][1], vx = P[i + 1][0] - P[i][0], vy = P[i + 1][1] - P[i][1];
+      const l = Math.hypot(ux, uy) * Math.hypot(vx, vy); if (l && (ux * vx + uy * vy) / l < 0.978) sharp = true;
+    }
+    if (!sharp) continue;
+    const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const a0 = cum[head.length], a1 = cum[head.length + own.length - 1], total = cum[cum.length - 1];
+    if (a1 - a0 < 1) continue;
+    const at = s => {   // the point at arc length s
+      let lo = 1, hi = cum.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < s) lo = mid + 1; else hi = mid; }
+      const i = lo, t = cum[i] > cum[i - 1] ? Math.max(0, Math.min(1, (s - cum[i - 1]) / (cum[i] - cum[i - 1]))) : 0;
+      return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t];
+    };
+    // resampled every SMOOTH_STEP metres, then each point the Gaussian-weighted average of the line around it
+    const n = Math.max(1, Math.round(total / SMOOTH_STEP)), st = total / n, S = [];
+    for (let i = 0; i <= n; i++) S.push(at(i * st));
+    const sm = s => {
+      const c = s / st, i0 = Math.max(0, Math.ceil(c - W / st)), i1 = Math.min(n, Math.floor(c + W / st));
+      let x = 0, y = 0, w = 0;
+      for (let i = i0; i <= i1; i++) { const k = Math.exp(-(((i - c) * st) ** 2) / (2 * SMOOTH_SIGMA ** 2)); x += S[i][0] * k; y += S[i][1] * k; w += k; }
+      const p = at(s); let dx = x / w - p[0], dy = y / w - p[1];
+      const d = Math.hypot(dx, dy); if (d > SMOOTH_MAX) { dx *= SMOOTH_MAX / d; dy *= SMOOTH_MAX / d; }
+      // ends that stay put: the smoothing fades in over 2 σ (a branch's end is then moved to its junction, below)
+      let f = 1; if (pinH) f = Math.min(f, (s - a0) / (2 * SMOOTH_SIGMA)); if (pinT) f = Math.min(f, (a1 - s) / (2 * SMOOTH_SIGMA));
+      f = Math.max(0, Math.min(1, f));
+      return [p[0] + dx * f, p[1] + dy * f];
+    };
+    // the own part on the resampling grid (weights from a table), plus its two exact ends
+    const K = []; for (let i = 0; i * st <= W; i++) K.push(Math.exp(-((i * st) ** 2) / (2 * SMOOTH_SIGMA ** 2)));
+    const r = K.length - 1, Q = [sm(a0)];
+    for (let i = Math.floor(a0 / st) + 1; i * st < a1 - 1e-6; i++) {
+      if (i * st <= a0 + 1e-6) continue;
+      let x = 0, y = 0, w = 0;
+      for (let k = Math.max(0, i - r); k <= Math.min(n, i + r); k++) { const g = K[Math.abs(k - i)]; x += S[k][0] * g; y += S[k][1] * g; w += g; }
+      let dx = x / w - S[i][0], dy = y / w - S[i][1];
+      const d = Math.hypot(dx, dy); if (d > SMOOTH_MAX) { dx *= SMOOTH_MAX / d; dy *= SMOOTH_MAX / d; }
+      const s = i * st; let f = 1;
+      if (pinH) f = Math.min(f, (s - a0) / (2 * SMOOTH_SIGMA)); if (pinT) f = Math.min(f, (a1 - s) / (2 * SMOOTH_SIGMA));
+      f = Math.max(0, Math.min(1, f));
+      Q.push([S[i][0] + dx * f, S[i][1] + dy * f]);
+    }
+    Q.push(sm(a1));
+    out.set(seg, Q);
+  }
+  // all ends at a junction where the line carries on go to one point (the first smoothed one), branches easing into it
+  for (const j of J.values()) {
+    if (!j.thru) continue;
+    for (const e of j.inc) if (!out.has(e.seg)) out.set(e.seg, XY.get(e.seg).map(p => p.slice()));   // not smoothed itself
+    const e0 = j.thru[0], Q0 = out.get(e0.seg);
+    const target = e0.end === 0 ? Q0[0] : Q0[Q0.length - 1], was = ptsFrom(e0, 1)[0];
+    for (const s of j.inner) out.set(s, XY.get(s).map(p => [p[0] + target[0] - was[0], p[1] + target[1] - was[1]]));
+    for (const e of j.inc) {
+      const Q = out.get(e.seg); if (!Q) continue;
+      const end = e.end === 0 ? Q[0] : Q[Q.length - 1], dx = target[0] - end[0], dy = target[1] - end[1];
+      if ((!dx && !dy) || Math.hypot(dx, dy) > SMOOTH_MAX) continue;   // ends farther apart (big stations) stay as they are
+      const L = 2 * SMOOTH_SIGMA; let d = 0;
+      for (let i = 0; i < Q.length; i++) {
+        const q = e.end === 0 ? Q[i] : Q[Q.length - 1 - i];
+        if (i) { const p = e.end === 0 ? Q[i - 1] : Q[Q.length - i]; d += Math.hypot(q[0] - p[0], q[1] - p[1]); }
+        if (d >= L) break;
+        const f = 1 - d / L; q[0] += dx * f; q[1] += dy * f;
+      }
+    }
+  }
+  // thinned out again: points closer than 1 m to the line through their neighbours are left out
+  for (const [seg, Q] of out) seg.ll = simplify(Q, 1).map(toLL);
+}
+// Douglas–Peucker (points in metres)
+function simplify(P, tol) {
+  if (P.length < 3) return P;
+  const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1;
+  const stack = [[0, P.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(); let best = -1, bd = tol;
+    const dx = P[b][0] - P[a][0], dy = P[b][1] - P[a][1], l = Math.hypot(dx, dy);
+    for (let i = a + 1; i < b; i++) {
+      const d = l ? Math.abs((P[i][0] - P[a][0]) * dy - (P[i][1] - P[a][1]) * dx) / l : Math.hypot(P[i][0] - P[a][0], P[i][1] - P[a][1]);
+      if (d > bd) { bd = d; best = i; }
+    }
+    if (best > 0) { keep[best] = 1; stack.push([a, best], [best, b]); }
+  }
+  return P.filter((_, i) => keep[i]);
+}
+
+// ---------- side-by-side order ----------
+// Strokes drawn side by side are offset relative to the direction a segment is stored in, so
+// (1) connected segments are turned to run the same way (otherwise colours swap sides at the joint), and
+// (2) the colours are ordered by where each line goes next: a line that turns off to the left is drawn
+//     on the left, so lines never cross each other where they part.
+function prepareSegments(pack) {
+  const segs = pack.segments, at = new Map(), kx = Math.cos(48.2 * Math.PI / 180);
+  const endKey = clusterEnds(segs);
+  smoothSegments(pack, endKey);
   const head = seg => endKey.get(seg)[seg.rev ? 1 : 0], tail = seg => endKey.get(seg)[seg.rev ? 0 : 1];
   const add = (k, seg) => { let l = at.get(k); if (!l) at.set(k, l = []); if (!l.includes(seg)) l.push(seg); };
   segs.forEach(seg => { seg.gs = new Set(seg.s.map(([g]) => g)); add(head(seg), seg); add(tail(seg), seg); });
@@ -210,6 +378,28 @@ function prepareSegments(pack) {
     };
     // leaflet-polylineoffset puts positive offsets on the left, i.e. the last stroke is the leftmost
     S.ord = S.s.slice().sort(cmp).reverse();
+  }
+  // (3) one order along a bundle: where a segment carries on into another holding two or more of its lines, those lines
+  // keep their order across the joint. Each order above is worked out per segment and can differ from its neighbour's
+  // (two lines that part only far away, or not at all), which swapped colours at the joint for no reason (Mannheim
+  // S-Bahn, 15.12.2026). The biggest bundles keep their order; the segments next to them take it over, working outwards.
+  const fixed = new Set();
+  for (const S0 of segs.filter(S => S.ord.length > 1).sort((a, b) => b.ord.length - a.ord.length || b.ll.length - a.ll.length)) {
+    if (fixed.has(S0)) continue;
+    fixed.add(S0); const queue = [S0];
+    while (queue.length) {
+      const S = queue.shift();
+      for (const [k, atTail] of [[tail(S), true], [head(S), false]]) for (const T of at.get(k) || []) {
+        if (T === S || fixed.has(T) || T.ord.length < 2 || head(T) === tail(T)) continue;
+        const slots = []; T.ord.forEach(([g], i) => { if (S.gs.has(g)) slots.push(i); });
+        if (slots.length < 2) continue;
+        const same = atTail ? head(T) === k : tail(T) === k;   // T runs on in S's direction (else its sides are swapped)
+        const ref = S.ord.filter(([g]) => T.gs.has(g)).map(([g]) => g); if (!same) ref.reverse();
+        const byG = new Map(T.ord.map(e => [e[0], e]));
+        T.ord = T.ord.slice(); slots.forEach((i, n) => { T.ord[i] = byG.get(ref[n]); });
+        fixed.add(T); queue.push(T);
+      }
+    }
   }
   // junctions, for joining strokes across segment ends (drawLines → joinOffset)
   pack.at = at;
@@ -744,6 +934,8 @@ if (matchMedia('(max-width:600px)').matches) $('#panel').classList.add('collapse
     // data built before 14.12.2026 still has a Lokalbahn layer: show it as light rail
     if (cats.lokalbahn) { cats.lightrail ||= { ...cats.lokalbahn, label: 'Light rail', colour: '#0f8a7e' }; delete cats.lokalbahn; }
     for (const l of lines) if (l.c === 'lokalbahn') l.c = 'lightrail';
+    for (const l of lines) if (l.c === 'sbahn' && !SBAHN_KEEP.has(l.col)) l.col = SBAHN_COLOUR;   // see unifyColours
+    if (cats.sbahn) cats.sbahn.colour = SBAHN_COLOUR;
     renderLayerList();
     await loadPack('rail');
     if (enabled.bus || enabled.coach) await loadBuses();
