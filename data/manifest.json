@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T19:38:24.196Z",
+ "generated": "2026-12-14T22:20:59.982Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -79,11 +79,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1221116,
-   "routes": 1704,
+   "bytes": 1378342,
+   "routes": 1833,
    "skippedReplacement": 28,
-   "segments": 3185,
-   "stations": 5870
+   "segments": 4791,
+   "stations": 6249
   },
   {
    "id": "bus-wien",
@@ -99,10 +99,10 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1679321,
+   "bytes": 1683377,
    "routes": 4812,
    "skippedReplacement": 7,
-   "segments": 7399,
+   "segments": 7400,
    "stations": 7842
   },
   {
@@ -249,21 +249,21 @@
    "id": "bus-bw-s",
    "label": "Bus — Stuttgart",
    "file": "bus-bw-s.json",
-   "bytes": 1539200,
-   "routes": 2143,
-   "skippedReplacement": 1,
-   "segments": 9376,
-   "stations": 6410
+   "bytes": 1543053,
+   "routes": 2175,
+   "skippedReplacement": 0,
+   "segments": 9498,
+   "stations": 6408
   },
   {
    "id": "bus-bw-ka",
    "label": "Bus — Karlsruhe",
    "file": "bus-bw-ka.json",
-   "bytes": 900109,
-   "routes": 1128,
+   "bytes": 883158,
+   "routes": 1123,
    "skippedReplacement": 5,
-   "segments": 6585,
-   "stations": 3066
+   "segments": 6478,
+   "stations": 3048
   },
   {
    "id": "bus-bw-fr",
@@ -279,31 +279,41 @@
    "id": "bus-bw-tue",
    "label": "Bus — Tübingen",
    "file": "bus-bw-tue.json",
-   "bytes": 786838,
-   "routes": 1047,
+   "bytes": 781267,
+   "routes": 1044,
    "skippedReplacement": 3,
-   "segments": 3899,
-   "stations": 3870
+   "segments": 3880,
+   "stations": 3845
+  },
+  {
+   "id": "bus-ch-sg",
+   "label": "Bus — St. Gallen",
+   "file": "bus-ch-sg.json",
+   "bytes": 267111,
+   "routes": 495,
+   "skippedReplacement": 0,
+   "segments": 1218,
+   "stations": 1823
   },
   {
    "id": "bus-ch-gr",
    "label": "Bus — Graubünden",
    "file": "bus-ch-gr.json",
-   "bytes": 273927,
-   "routes": 480,
+   "bytes": 271487,
+   "routes": 478,
    "skippedReplacement": 0,
-   "segments": 1155,
-   "stations": 1299
+   "segments": 1143,
+   "stations": 1283
   },
   {
    "id": "bus-li",
    "label": "Bus — Liechtenstein",
    "file": "bus-li.json",
-   "bytes": 45232,
-   "routes": 67,
+   "bytes": 34324,
+   "routes": 48,
    "skippedReplacement": 0,
-   "segments": 211,
-   "stations": 274
+   "segments": 152,
+   "stations": 213
   }
  ],
  "planned": [
@@ -333,7 +343,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 8316,
+ "lines": 8515,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
