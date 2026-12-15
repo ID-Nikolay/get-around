@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T01:35:14.055Z",
+ "generated": "2026-12-15T13:02:44.818Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -109,11 +109,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1513793,
+   "bytes": 1499514,
    "routes": 2030,
    "skippedReplacement": 29,
-   "segments": 5152,
-   "stations": 6890
+   "segments": 5151,
+   "stations": 6891
   },
   {
    "id": "bus-wien",
@@ -159,11 +159,11 @@
    "id": "bus-stmk",
    "label": "Bus — Steiermark",
    "file": "bus-stmk.json",
-   "bytes": 1089974,
+   "bytes": 1098772,
    "routes": 1727,
    "skippedReplacement": 0,
-   "segments": 4315,
-   "stations": 5516
+   "segments": 4382,
+   "stations": 5530
   },
   {
    "id": "bus-ktn",
@@ -209,11 +209,11 @@
    "id": "bus-by-obb",
    "label": "Bus — Oberbayern",
    "file": "bus-by-obb.json",
-   "bytes": 2402964,
+   "bytes": 2442807,
    "routes": 6662,
    "skippedReplacement": 15,
-   "segments": 13972,
-   "stations": 10957
+   "segments": 14243,
+   "stations": 10972
   },
   {
    "id": "bus-by-ndb",
@@ -249,10 +249,10 @@
    "id": "bus-by-mfr",
    "label": "Bus — Mittelfranken",
    "file": "bus-by-mfr.json",
-   "bytes": 496649,
-   "routes": 866,
+   "bytes": 496545,
+   "routes": 872,
    "skippedReplacement": 1,
-   "segments": 3023,
+   "segments": 3022,
    "stations": 2283
   },
   {
@@ -269,11 +269,11 @@
    "id": "bus-by-swb",
    "label": "Bus — Schwaben",
    "file": "bus-by-swb.json",
-   "bytes": 743154,
+   "bytes": 743274,
    "routes": 1717,
    "skippedReplacement": 3,
-   "segments": 4291,
-   "stations": 3384
+   "segments": 4292,
+   "stations": 3385
   },
   {
    "id": "bus-bw-s",
@@ -299,11 +299,11 @@
    "id": "bus-bw-fr",
    "label": "Bus — Freiburg",
    "file": "bus-bw-fr.json",
-   "bytes": 1048640,
-   "routes": 2099,
+   "bytes": 1050417,
+   "routes": 2100,
    "skippedReplacement": 6,
-   "segments": 6348,
-   "stations": 4492
+   "segments": 6356,
+   "stations": 4494
   },
   {
    "id": "bus-bw-tue",
@@ -433,7 +433,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 9389,
+ "lines": 9387,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
@@ -467,7 +467,7 @@
   },
   "sbahn": {
    "label": "Suburban railway",
-   "colour": "#0a74b9",
+   "colour": "#159dd9",
    "combine": false
   },
   "ubahn": {
