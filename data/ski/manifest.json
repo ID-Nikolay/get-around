@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T18:14:29.272Z",
+ "generated": "2026-12-15T01:35:39.905Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -169,6 +169,45 @@
     8.6559,
     47.0125,
     10.4046
+   ]
+  },
+  {
+   "id": "sk-ta",
+   "name": "Trnava",
+   "file": "sk-ta.json",
+   "lifts": 3,
+   "slopes": 0,
+   "bbox": [
+    48.5612,
+    17.8278,
+    48.5741,
+    17.8718
+   ]
+  },
+  {
+   "id": "cz-31",
+   "name": "Jihočeský kraj",
+   "file": "cz-31.json",
+   "lifts": 60,
+   "slopes": 47,
+   "bbox": [
+    48.6418,
+    13.5752,
+    49.55,
+    15.2949
+   ]
+  },
+  {
+   "id": "hu-gs",
+   "name": "Győr-Moson-Sopron",
+   "file": "hu-gs.json",
+   "lifts": 4,
+   "slopes": 0,
+   "bbox": [
+    47.6629,
+    16.5696,
+    47.6975,
+    17.5665
    ]
   }
  ]
