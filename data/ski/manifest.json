@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T01:35:39.905Z",
+ "generated": "2026-12-15T04:07:09.693Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -172,6 +172,19 @@
    ]
   },
   {
+   "id": "sk-bl",
+   "name": "Bratislava",
+   "file": "sk-bl.json",
+   "lifts": 11,
+   "slopes": 11,
+   "bbox": [
+    48.1834,
+    17.097,
+    48.3793,
+    17.2777
+   ]
+  },
+  {
    "id": "sk-ta",
    "name": "Trnava",
    "file": "sk-ta.json",
@@ -182,6 +195,19 @@
     17.8278,
     48.5741,
     17.8718
+   ]
+  },
+  {
+   "id": "cz-64",
+   "name": "Jihomoravský kraj",
+   "file": "cz-64.json",
+   "lifts": 21,
+   "slopes": 14,
+   "bbox": [
+    48.8488,
+    16.3093,
+    49.5584,
+    17.6062
    ]
   },
   {
