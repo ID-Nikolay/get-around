@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T06:09:16.721Z",
+ "generated": "2026-12-16T09:41:01.700Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -260,6 +260,19 @@
     10.4216,
     46.9939,
     12.4531
+   ]
+  },
+  {
+   "id": "it-bl",
+   "name": "Belluno",
+   "file": "it-bl.json",
+   "lifts": 125,
+   "slopes": 547,
+   "bbox": [
+    46.0304,
+    11.7933,
+    46.6554,
+    12.5877
    ]
   },
   {
