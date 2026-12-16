@@ -185,8 +185,10 @@ function dropDoubles(segs, o = {}) {
 
 // 4. dead ends: a stroke shorter than SPUR with a free end, whose lines all go on from its other end (a platform
 //    track or siding drawn for trains that are drawn on the main line anyway), is dropped
-function dropSpurs(segs, o = {}) {
+function dropSpurs(segs, o = {}, anchors = []) {
   const SPUR_ = o.spur ?? SPUR, DETOUR_ = o.detour ?? DETOUR;
+  // an end at an anchor (a tunnel portal: the tracks go on in another family) is not a dead end
+  const anchored = p => anchors.some(a => Math.abs(a[0] - p[0]) < 0.0004 && Math.abs(a[1] - p[1]) < 0.0006 && Math.hypot((a[0] - p[0]) * 111320, (a[1] - p[1]) * 74000) < 40);
   for (let changed = true; changed;) {
     changed = false;
     const N = nodes(segs, 10), at = new Map();
@@ -196,6 +198,8 @@ function dropSpurs(segs, o = {}) {
     segs.forEach((s, i) => {
       // a short piece connected to nothing whose lines are all drawn elsewhere (left over from a removed detour)
       const a = N.id(i, 0), b = N.id(i, 1);
+      const ends = [s.ll[0], s.ll[s.ll.length - 1]];
+      if (anchors.length && ends.some(anchored)) return;
       if (length(s.ll) <= DETOUR_ && at.get(a).length === 1 && at.get(b).length === 1 && s.s.every(([, ls]) => ls.every(l => lineCount.get(l) > 1))) { dead.add(i); return; }
       if (length(s.ll) > SPUR_) return;
       for (const [free, other] of [[N.id(i, 0), N.id(i, 1)], [N.id(i, 1), N.id(i, 0)]]) {
@@ -209,9 +213,9 @@ function dropSpurs(segs, o = {}) {
   return segs;
 }
 
-export function cleanupNetwork(segs) {
+export function cleanupNetwork(segs, anchors = []) {
   if (!segs.length) return segs;
-  return dropSpurs(dropDoubles(splitAtTouches(contract(segs))));
+  return dropSpurs(dropDoubles(splitAtTouches(contract(segs))), {}, anchors);
 }
 
 // buses (16.12.2026): only the knots a bus station leaves behind — junctions closer than 35 m become one point, ramps and loops where the lines also run on the street next to them (within 40 m), turning loops

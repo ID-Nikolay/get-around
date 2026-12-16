@@ -20,6 +20,7 @@ const MAX_GAP = 4;       // short non-parallel gaps inside a shared stretch are 
 const PARALLEL = 0.8;    // |cos| between directions to count as running alongside
 
 import { cleanupNetwork, cleanupRoads } from './cleanup.mjs';
+const lenM = ll => { let d = 0; for (let i = 1; i < ll.length; i++) d += Math.hypot((ll[i][0] - ll[i - 1][0]) * 111320, (ll[i][1] - ll[i - 1][1]) * 111320 * Math.cos(ll[i][0] * Math.PI / 180)); return d; };
 export function collapseTracks(groups, segments, cfg) {
   const out = [];
   const fams = new Map();
@@ -31,7 +32,8 @@ export function collapseTracks(groups, segments, cfg) {
       let k = c.shared ? 'f:' + c.shared : 'g:' + e[0];
       // S-Bahn tunnels are merged on their own: next to a station they would otherwise be pulled onto the main-line
       // tracks above them (Stuttgart Hbf, where the S-Bahn tunnel runs ~100 m from the platforms)
-      if (seg.tun && seg.s.every(([g]) => groups[g].c === 'sbahn')) k += '|tunnel';
+      // (only real tunnels: a short covered stretch under a road bridge stays with the tracks around it — München Hackerbrücke)
+      if (seg.tun && seg.s.every(([g]) => groups[g].c === 'sbahn') && lenM(seg.ll) >= 400) k += '|tunnel';
       // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
       if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, cleanup: c.cleanup ?? true, join: c.join ? { key: c.joinKey || groups[e[0]].c, tol: c.join, cleanup: c.cleanup ?? true } : null, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
@@ -44,12 +46,33 @@ export function collapseTracks(groups, segments, cfg) {
   const twice = (strokes, tol, centre, tidy, polish, roads) =>
     collapseFamily(collapseFamily(strokes, tol, centre, false, false, roads).map(x => ({ ll: x.ll, s: x.s })), tol, centre, tidy, polish, roads);
   const joins = new Map();   // join: lines collapsed on their own first, then lines of one category on the same track joined
-  for (const f of fams.values()) {
-    const res = twice(f.strokes, f.tol, f.centre, f.tidy, f.polish, f.roads);   // tidy: false → no curves drawn at branches (buses)
-    if (!f.join) { out.push(...(f.roads ? cleanupRoads(res) : !f.cleanup ? res : cleanupNetwork(res))); continue; }   // stations tidied (cleanup.mjs); buses: only bus-station knots; trams: none
+  const done = [...fams].map(([k, f]) => [k, f, twice(f.strokes, f.tol, f.centre, f.tidy, f.polish, f.roads)]);   // tidy: false → no curves drawn at branches (buses)
+  // where a tunnel family meets the tracks around it (the portal), the clean-up must not cut the last piece to it as a
+  // dead end: those ends are anchors (16.12.2026, München Stammstrecke portal)
+  const anchorsFor = k => done.filter(([k2]) => k2 !== k && k2.split('|')[0] === k.split('|')[0]).flatMap(([, , r]) => r.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]]));
+  const cleaned = new Map();
+  for (const [k, f, res] of done) {
+    if (!f.join) { cleaned.set(k, f.roads ? cleanupRoads(res) : !f.cleanup ? res : cleanupNetwork(res, anchorsFor(k))); continue; }   // stations tidied (cleanup.mjs); buses: only bus-station knots; trams: none
     if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, strokes: [] });
     joins.get(f.join.key).strokes.push(...res.map(x => ({ ll: x.ll, s: x.s })));
   }
+  // a tunnel's ends are joined to the nearest end of the tracks around it (within 150 m), so the line runs on into
+  // the tunnel without a gap (Stuttgart Hbf tief, München Hbf)
+  for (const [k, segs] of cleaned) {
+    if (!k.endsWith('|tunnel')) continue;
+    const around = cleaned.get(k.split('|')[0]) || [];
+    const ends = around.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]]);
+    const dist = (p, q) => Math.hypot((p[0] - q[0]) * 111320, (p[1] - q[1]) * 111320 * Math.cos(p[0] * Math.PI / 180));
+    const own = segs.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]]);
+    for (const x of segs) for (const e of [0, x.ll.length - 1]) {
+      const p = x.ll[e];
+      if (own.filter(q => dist(p, q) < 10).length > 1) continue;   // joined to more tunnel: not a portal
+      let best = null, bd = 150;
+      for (const q of ends) { const d = dist(p, q); if (d < bd) { bd = d; best = q; } }
+      if (best && bd > 1) { if (e === 0) x.ll.unshift([...best]); else x.ll.push([...best]); }
+    }
+  }
+  for (const segs of cleaned.values()) out.push(...segs);
   for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, true, false, false); out.push(...(j.cleanup ? cleanupNetwork(res) : res)); }
   return out;
 }
