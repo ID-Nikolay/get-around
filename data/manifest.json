@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T13:02:44.818Z",
+ "generated": "2026-12-16T06:08:57.476Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -101,6 +101,26 @@
    "id": "hu-va",
    "name": "Vas",
    "code": "HU-VA"
+  },
+  {
+   "id": "it-bz",
+   "name": "Südtirol",
+   "code": "IT-BZ"
+  },
+  {
+   "id": "it-bl",
+   "name": "Belluno",
+   "code": "IT-BL"
+  },
+  {
+   "id": "it-fvg",
+   "name": "Friuli-Venezia Giulia",
+   "code": "IT-36"
+  },
+  {
+   "id": "si",
+   "name": "Slovenija",
+   "code": "SI"
   }
  ],
  "normalService": true,
@@ -109,11 +129,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1499514,
-   "routes": 2030,
+   "bytes": 1524079,
+   "routes": 2065,
    "skippedReplacement": 29,
-   "segments": 5151,
-   "stations": 6891
+   "segments": 5234,
+   "stations": 6999
   },
   {
    "id": "bus-wien",
@@ -129,7 +149,7 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1688456,
+   "bytes": 1688659,
    "routes": 4812,
    "skippedReplacement": 7,
    "segments": 7400,
@@ -149,7 +169,7 @@
    "id": "bus-ooe",
    "label": "Bus — Oberösterreich",
    "file": "bus-ooe.json",
-   "bytes": 1080050,
+   "bytes": 1080071,
    "routes": 1313,
    "skippedReplacement": 17,
    "segments": 5347,
@@ -159,7 +179,7 @@
    "id": "bus-stmk",
    "label": "Bus — Steiermark",
    "file": "bus-stmk.json",
-   "bytes": 1098772,
+   "bytes": 1098863,
    "routes": 1727,
    "skippedReplacement": 0,
    "segments": 4382,
@@ -189,7 +209,7 @@
    "id": "bus-tirol",
    "label": "Bus — Tirol",
    "file": "bus-tirol.json",
-   "bytes": 757097,
+   "bytes": 757143,
    "routes": 891,
    "skippedReplacement": 0,
    "segments": 3517,
@@ -219,7 +239,7 @@
    "id": "bus-by-ndb",
    "label": "Bus — Niederbayern",
    "file": "bus-by-ndb.json",
-   "bytes": 1129338,
+   "bytes": 1129312,
    "routes": 1533,
    "skippedReplacement": 2,
    "segments": 5472,
@@ -229,10 +249,10 @@
    "id": "bus-by-opf",
    "label": "Bus — Oberpfalz",
    "file": "bus-by-opf.json",
-   "bytes": 541326,
+   "bytes": 541212,
    "routes": 975,
    "skippedReplacement": 0,
-   "segments": 2451,
+   "segments": 2449,
    "stations": 2723
   },
   {
@@ -259,10 +279,10 @@
    "id": "bus-by-ufr",
    "label": "Bus — Unterfranken",
    "file": "bus-by-ufr.json",
-   "bytes": 602680,
+   "bytes": 602632,
    "routes": 890,
    "skippedReplacement": 1,
-   "segments": 3347,
+   "segments": 3346,
    "stations": 2578
   },
   {
@@ -279,7 +299,7 @@
    "id": "bus-bw-s",
    "label": "Bus — Stuttgart",
    "file": "bus-bw-s.json",
-   "bytes": 1543053,
+   "bytes": 1543050,
    "routes": 2175,
    "skippedReplacement": 0,
    "segments": 9498,
@@ -369,11 +389,11 @@
    "id": "bus-cz-64",
    "label": "Bus — Jihomoravský kraj",
    "file": "bus-cz-64.json",
-   "bytes": 413180,
-   "routes": 637,
+   "bytes": 416755,
+   "routes": 642,
    "skippedReplacement": 0,
-   "segments": 3007,
-   "stations": 994
+   "segments": 3041,
+   "stations": 1005
   },
   {
    "id": "bus-cz-31",
@@ -404,6 +424,36 @@
    "skippedReplacement": 0,
    "segments": 265,
    "stations": 231
+  },
+  {
+   "id": "bus-it-bz",
+   "label": "Bus — Südtirol",
+   "file": "bus-it-bz.json",
+   "bytes": 638941,
+   "routes": 593,
+   "skippedReplacement": 2,
+   "segments": 2402,
+   "stations": 2968
+  },
+  {
+   "id": "bus-it-bl",
+   "label": "Bus — Belluno",
+   "file": "bus-it-bl.json",
+   "bytes": 210012,
+   "routes": 201,
+   "skippedReplacement": 0,
+   "segments": 848,
+   "stations": 1114
+  },
+  {
+   "id": "bus-it-fvg",
+   "label": "Bus — Friuli-Venezia Giulia",
+   "file": "bus-it-fvg.json",
+   "bytes": 493155,
+   "routes": 627,
+   "skippedReplacement": 0,
+   "segments": 3311,
+   "stations": 2011
   }
  ],
  "planned": [
@@ -433,7 +483,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 9387,
+ "lines": 9923,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
