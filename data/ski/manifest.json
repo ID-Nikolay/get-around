@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T10:57:07.524Z",
+ "generated": "2026-12-16T12:19:53.676Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -273,6 +273,19 @@
     11.7933,
     46.6554,
     12.5877
+   ]
+  },
+  {
+   "id": "it-fvg",
+   "name": "Friuli-Venezia Giulia",
+   "file": "it-fvg.json",
+   "lifts": 15,
+   "slopes": 70,
+   "bbox": [
+    45.7457,
+    12.491,
+    46.1148,
+    13.6922
    ]
   },
   {
