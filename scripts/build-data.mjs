@@ -223,6 +223,8 @@ const rawTown = t => {
   const town = endsTown(t);
   // Vienna's stops are named "District, Stop" ("Breitenlee, Schukowitzgasse"): Vienna buses are Wiener Linien or regional
   if (!town || /^wien$/i.test(town) || /,/.test(town)) return '';
+  // Italian and Slovenian stops start with the street, not the town ("Via Luzzatto", "Piazzale Valmaura", "Trg Oberdan")
+  if (/^(Via|Viale|Piazza|Piazzale|Largo|Corso|Stazione|Ospedale|Centro|Circolare|Ulica|Trg|Cesta|Postaja|Avtobusna)\b/i.test(town)) return '';
   return town.replace(/\s+(Straße|Str\.|Gasse|Platz)$/i, '');
 };
 function townOf(t) {
