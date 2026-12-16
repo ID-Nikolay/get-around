@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T04:07:09.693Z",
+ "generated": "2026-12-16T00:46:32.538Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -84,8 +84,8 @@
    "id": "sbg",
    "name": "Salzburg",
    "file": "sbg.json",
-   "lifts": 590,
-   "slopes": 3664,
+   "lifts": 589,
+   "slopes": 3601,
    "bbox": [
     46.9799,
     12.0894,
@@ -136,8 +136,8 @@
    "id": "bw",
    "name": "Baden-Württemberg",
    "file": "bw.json",
-   "lifts": 422,
-   "slopes": 902,
+   "lifts": 426,
+   "slopes": 893,
    "bbox": [
     47.6072,
     7.7777,
@@ -169,6 +169,19 @@
     8.6559,
     47.0125,
     10.4046
+   ]
+  },
+  {
+   "id": "li",
+   "name": "Liechtenstein",
+   "file": "li.json",
+   "lifts": 8,
+   "slopes": 78,
+   "bbox": [
+    47.0913,
+    9.5295,
+    47.1737,
+    9.6234
    ]
   },
   {
