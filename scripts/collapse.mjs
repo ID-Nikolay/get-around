@@ -72,6 +72,10 @@ export function collapseTracks(groups, segments, cfg) {
       if (best && bd > 1) { if (e === 0) x.ll.unshift([...best]); else x.ll.push([...best]); }
     }
   }
+  // safety net (16.12.2026): every stretch a line had after the merge must still be drawn for that line after the
+  // station clean-up, within 130 m (parallel strands are folded up to 120 m apart). A stroke that lost a stretch
+  // (München Hackerbrücke: 400 m of the main line and S-Bahn gone) is put back whole, for the lines that lost it
+  for (const [k, f, res] of done) if (cleaned.has(k) && !f.roads && f.cleanup) cleaned.set(k, restoreGaps(res, cleaned.get(k), 130));
   for (const segs of cleaned.values()) out.push(...segs);
   for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, true, false, false); out.push(...(j.cleanup ? cleanupNetwork(res) : res)); }
   return out;
@@ -771,4 +775,49 @@ function simplify(pts, eps) {
     if (md > eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
   }
   return pts.filter((_, i) => keep[i]);
+}
+
+export function restoreGaps(before, after, tol) {
+  const C = 0.002, grid = new Map(), cy = 110540;
+  for (const x of after) {
+    const ls = new Set(x.s.flatMap(([, l]) => l));
+    for (let i = 0; i < x.ll.length; i++) {
+      const a = x.ll[i], b = x.ll[Math.min(i + 1, x.ll.length - 1)], n = Math.max(1, Math.ceil(lenM([a, b]) / 30));
+      for (let t = 0; t < n; t++) {
+        const p = [a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n], key = Math.floor(p[0] / C) + ',' + Math.floor(p[1] / C);
+        if (!grid.has(key)) grid.set(key, []); grid.get(key).push([p, ls]);
+      }
+    }
+  }
+  const covered = (p, l) => {
+    const cx = 111320 * Math.cos(p[0] * Math.PI / 180), i0 = Math.floor(p[0] / C), j0 = Math.floor(p[1] / C);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++)
+      for (const [q, ls] of grid.get(i + ',' + j) || []) if (ls.has(l) && Math.hypot((q[0] - p[0]) * cy, (q[1] - p[1]) * cx) < tol) return true;
+    return false;
+  };
+  const extra = [];
+  for (const x of before) {
+    const smp = [];   // samples every ~25 m along the stroke
+    for (let i = 0; i < x.ll.length - 1; i++) {
+      const a = x.ll[i], b = x.ll[i + 1], n = Math.max(1, Math.ceil(lenM([a, b]) / 25));
+      for (let t = 0; t < n; t++) smp.push([a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n]);
+    }
+    smp.push(x.ll[x.ll.length - 1]);
+    for (const [g, ls] of x.s) for (const l of ls) {
+      let run = 0, worst = 0;
+      for (const p of smp) { if (covered(p, l)) run = 0; else worst = Math.max(worst, ++run); }
+      if (worst >= 3) extra.push({ ll: x.ll, s: [[g, [l]]] });   // ≥ ~50 m of it more than tol away from the line
+    }
+  }
+  if (!extra.length) return after;
+  // pieces of several lines along the same stretch become one stroke
+  const byGeom = new Map();
+  for (const e of extra) {
+    const key = e.ll.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';');
+    if (!byGeom.has(key)) byGeom.set(key, { ll: e.ll, s: new Map() });
+    const m = byGeom.get(key).s; for (const [g, ls] of e.s) { if (!m.has(g)) m.set(g, []); m.get(g).push(...ls); }
+  }
+  const add = [...byGeom.values()].map(v => ({ ll: v.ll, s: [...v.s] }));
+  console.log(`  restored ${add.length} missing stretch(es)`);
+  return [...after, ...add];
 }
