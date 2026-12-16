@@ -59,7 +59,8 @@ function nodes(segs, snap) {
 }
 
 // 1. station throats
-function contract(segs) {
+function contract(segs, o = {}) {
+  const D = o.d ?? 120, INNER = o.inner ?? 600;
   for (let round = 0; round < 3; round++) {
     const N = nodes(segs, SNAP), deg = new Map();
     segs.forEach((_, i) => { for (const e of [0, 1]) { const n = N.id(i, e); deg.set(n, (deg.get(n) || 0) + 1); } });
@@ -138,7 +139,8 @@ function splitAtTouches(segs) {
 }
 
 // 3. doubled strands
-function dropDoubles(segs) {
+function dropDoubles(segs, o = {}) {
+  const SEP_ = o.sep ?? SEP, DETOUR_ = o.detour ?? DETOUR, BUB_ = o.bub ?? BUB;
   for (let changed = true; changed;) {
     changed = false;
     const N = nodes(segs, 10), lens = segs.map(s => length(s.ll)), adj = new Map();
@@ -146,11 +148,11 @@ function dropDoubles(segs) {
       if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push([i, b]); adj.get(b).push([i, a]); });
     const dead = new Set();
     for (const si of segs.map((_, i) => i).sort((x, y) => lens[x] - lens[y])) {
-      if (dead.has(si) || lens[si] > BUB) continue;
+      if (dead.has(si) || lens[si] > BUB_) continue;
       const u = N.id(si, 0), v = N.id(si, 1); if (u === v) continue;
       // shortest other way from u to v: no longer than RATIO × this stroke (a parallel strand), or — for a short
       // detour (trains drawn through platform tracks and back) — up to 2× + 300 m
-      const limit = Math.max(lens[si] * RATIO + 150, lens[si] <= DETOUR ? lens[si] * 2 + 300 : 0), dist = new Map([[u, 0]]), prev = new Map(), queue = [[0, u]];
+      const limit = Math.max(lens[si] * RATIO + 150, lens[si] <= DETOUR_ ? lens[si] * 2 + 300 : 0), dist = new Map([[u, 0]]), prev = new Map(), queue = [[0, u]];
       let found = false;
       while (queue.length) {
         queue.sort((x, y) => x[0] - y[0]); const [d, n] = queue.shift();
@@ -168,11 +170,11 @@ function dropDoubles(segs) {
       // a short detour (under DETOUR) whose trains all run on the direct way anyway: drawn only there. (Not for
       // detours with trains of their own: Karlsruhe's main line would be moved onto the Stadtbahn's street track.)
       const lineSet = new Set(segs[si].s.flatMap(([, ls]) => ls));
-      const redundant = lens[si] <= DETOUR && path.every(sj => { const on = new Set(segs[sj].s.flatMap(([, ls]) => ls)); return [...lineSet].every(l => on.has(l)); });
-      // a doubled strand is the same lines on two tracks: every piece of the other way carries some of its lines
-      // (an S-Bahn on its own tracks beside the main line is not a double and keeps its bundle)
-      const shares = path.every(sj => segs[sj].s.some(([, ls]) => ls.some(l => lineSet.has(l))));
-      if (!redundant && (!shares || pathLen > lens[si] * RATIO + 150 || maxSep(segs[si].ll, pts) > SEP || maxSep(pts, segs[si].ll) > SEP)) continue;
+      const redundant = lens[si] <= DETOUR_ && path.every(sj => { const on = new Set(segs[sj].s.flatMap(([, ls]) => ls)); return [...lineSet].every(l => on.has(l)); });
+      // a parallel strand (trains of one family on two tracks side by side between the same two points) is drawn as
+      // one, whichever trains use which track (16.12.2026: no visible splits of lines running the same way). The S-Bahn
+      // is tidied apart from the main line (its own family, COLLAPSE in config.mjs), so it is never folded into it here.
+      if (!redundant && (pathLen > lens[si] * RATIO + 150 || maxSep(segs[si].ll, pts) > SEP_ || maxSep(pts, segs[si].ll) > SEP_)) continue;
       for (const sj of path) segs[sj] = { ...segs[sj], s: mergeS(segs[sj].s, segs[si].s) };
       dead.add(si); changed = true;
     }
@@ -183,7 +185,8 @@ function dropDoubles(segs) {
 
 // 4. dead ends: a stroke shorter than SPUR with a free end, whose lines all go on from its other end (a platform
 //    track or siding drawn for trains that are drawn on the main line anyway), is dropped
-function dropSpurs(segs) {
+function dropSpurs(segs, o = {}) {
+  const SPUR_ = o.spur ?? SPUR, DETOUR_ = o.detour ?? DETOUR;
   for (let changed = true; changed;) {
     changed = false;
     const N = nodes(segs, 10), at = new Map();
@@ -193,8 +196,8 @@ function dropSpurs(segs) {
     segs.forEach((s, i) => {
       // a short piece connected to nothing whose lines are all drawn elsewhere (left over from a removed detour)
       const a = N.id(i, 0), b = N.id(i, 1);
-      if (length(s.ll) <= DETOUR && at.get(a).length === 1 && at.get(b).length === 1 && s.s.every(([, ls]) => ls.every(l => lineCount.get(l) > 1))) { dead.add(i); return; }
-      if (length(s.ll) > SPUR) return;
+      if (length(s.ll) <= DETOUR_ && at.get(a).length === 1 && at.get(b).length === 1 && s.s.every(([, ls]) => ls.every(l => lineCount.get(l) > 1))) { dead.add(i); return; }
+      if (length(s.ll) > SPUR_) return;
       for (const [free, other] of [[N.id(i, 0), N.id(i, 1)], [N.id(i, 1), N.id(i, 0)]]) {
         if (free === other || at.get(free).length !== 1) continue;
         const goOn = new Set(at.get(other).filter(j => j !== i && !dead.has(j)).flatMap(j => segs[j].s.flatMap(([, ls]) => ls)));
@@ -209,4 +212,12 @@ function dropSpurs(segs) {
 export function cleanupNetwork(segs) {
   if (!segs.length) return segs;
   return dropSpurs(dropDoubles(splitAtTouches(contract(segs))));
+}
+
+// buses (16.12.2026): only the knots a bus station leaves behind — junctions closer than 35 m become one point, ramps and loops where the lines also run on the street next to them (within 40 m), turning loops
+// at a stop, and stubs up to 60 m. A bus line's own terminus loop is kept.
+export function cleanupRoads(segs) {
+  if (!segs.length) return segs;
+  const o = { d: 35, inner: 150, sep: 40, detour: 250, bub: 400, spur: 60 };
+  return dropSpurs(dropDoubles(splitAtTouches(contract(segs, o)), o), o);
 }

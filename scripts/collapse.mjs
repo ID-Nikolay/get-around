@@ -19,7 +19,7 @@ const MIN_RUN = 4;       // a parallel stretch must be ≥ 4 points (~30 m) to c
 const MAX_GAP = 4;       // short non-parallel gaps inside a shared stretch are bridged
 const PARALLEL = 0.8;    // |cos| between directions to count as running alongside
 
-import { cleanupNetwork } from './cleanup.mjs';
+import { cleanupNetwork, cleanupRoads } from './cleanup.mjs';
 export function collapseTracks(groups, segments, cfg) {
   const out = [];
   const fams = new Map();
@@ -46,7 +46,7 @@ export function collapseTracks(groups, segments, cfg) {
   const joins = new Map();   // join: lines collapsed on their own first, then lines of one category on the same track joined
   for (const f of fams.values()) {
     const res = twice(f.strokes, f.tol, f.centre, f.tidy, f.polish, f.roads);   // tidy: false → no curves drawn at branches (buses)
-    if (!f.join) { out.push(...(f.roads || !f.cleanup ? res : cleanupNetwork(res))); continue; }   // stations tidied (cleanup.mjs), not buses or trams
+    if (!f.join) { out.push(...(f.roads ? cleanupRoads(res) : !f.cleanup ? res : cleanupNetwork(res))); continue; }   // stations tidied (cleanup.mjs); buses: only bus-station knots; trams: none
     if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, strokes: [] });
     joins.get(f.join.key).strokes.push(...res.map(x => ({ ll: x.ll, s: x.s })));
   }

@@ -313,12 +313,12 @@ export const COLLAPSE = {
   // trams: the two directions (and lines on the same track) as one line; one-way loops on different streets stay
   tram:      { tol: 25, join: 15, cleanup: false },   // no station clean-up: tram junctions are only 100–200 m apart
   lightrail: { tol: 150, join: 25 },
-  // S-Bahn and main line are merged separately, then joined only where they are the same track (within 12 m):
-  // S-Bahn lines on their own tracks next to the main line (München Pasing – Hbf, Stuttgart) keep their own bundle
-  // instead of switching back and forth between merged and separate
-  sbahn:     { tol: 120, centre: 20, shared: 'suburban', join: 12, joinKey: 'railway' },
-  airport:   { tol: 120, centre: 20, shared: 'railway', join: 12, joinKey: 'railway' },
-  rail:      { tol: 120, centre: 20, shared: 'railway', join: 12, joinKey: 'railway' },
+  // S-Bahn and main line merged together (16.12.2026): trains running the same way are one bundle, even on separate
+  // tracks side by side (Wien Meidling – Hbf, München Pasing – Hbf); the station clean-up folds the remaining parallel
+  // strands into it (cleanup.mjs), so the bundle no longer switches between merged and separate
+  sbahn:     { tol: 120, centre: 20, shared: 'railway' },
+  airport:   { tol: 120, centre: 20, shared: 'railway' },
+  rail:      { tol: 120, centre: 20, shared: 'railway' },
 };
 
 // Stops with different names that are one interchange (walkable, signposted as one station): their name keys
