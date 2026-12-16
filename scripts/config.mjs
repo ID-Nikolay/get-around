@@ -32,6 +32,13 @@ export const STATES = [
   { code: 'CZ-31', id: 'cz-31', name: 'Jihočeský kraj', ownColours: true, anyLevel: true, bbox: [48.55, 13.50, 49.65, 15.65] },
   { code: 'HU-GS', id: 'hu-gs', name: 'Győr-Moson-Sopron', ownColours: true, anyLevel: true, bbox: [47.25, 16.55, 48.00, 17.95] },
   { code: 'HU-VA', id: 'hu-va', name: 'Vas', ownColours: true, anyLevel: true, bbox: [46.75, 16.10, 47.45, 17.30] },
+  // Italy and Slovenia next to Austria (#24, 16.12.2026) — the last neighbours on Austria's southern border.
+  // South Tyrol and Belluno are provinces (admin level 6), Friuli-Venezia Giulia a region: anyLevel picks each by its
+  // ISO code. Slovenia's ISO 3166-2 codes are its municipalities, so the whole country (code without "-") is taken
+  { code: 'IT-BZ', id: 'it-bz', name: 'Südtirol', ownColours: true, anyLevel: true, bbox: [46.20, 10.35, 47.10, 12.50] },
+  { code: 'IT-BL', id: 'it-bl', name: 'Belluno', ownColours: true, anyLevel: true, bbox: [45.80, 11.60, 46.70, 12.90] },
+  { code: 'IT-36', id: 'it-fvg', name: 'Friuli-Venezia Giulia', ownColours: true, anyLevel: true, bbox: [45.55, 12.30, 46.70, 13.95] },
+  { code: 'SI', id: 'si', name: 'Slovenija', ownColours: true, bbox: [45.40, 13.35, 46.90, 16.65] },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
 export const areaOf = code => code.includes('-')
@@ -154,6 +161,13 @@ export const CITY_BUS_OPERATORS = [
   [/dopravní podnik města české budějovice|\bDPMČB\b/i, 'DPMČB České Budějovice'],
   [/dopravní podnik města znojma|znojemská dopravní/i, 'MHD Znojmo'],
   [/arriva trnava.*mhd|mhd trnava/i, 'MHD Trnava'],
+  [/ljubljanski potniški promet|\bLPP\b/i, 'LPP Ljubljana'],
+  [/marprom/i, 'Marprom Maribor'],
+  [/\bSASA\b/i, 'SASA Bozen/Bolzano'],
+  [/trieste trasporti/i, 'Trieste Trasporti'],
+  [/arriva udine|\bSAF\b.*udine/i, 'Arriva Udine'],
+  [/\bATAP\b/i, 'ATAP Pordenone'],
+  [/\bAPT\b.*gorizia|azienda provinciale trasporti gorizia/i, 'APT Gorizia'],
   [/reutlinger stadtverkehr|\bRSV\b/i, 'Stadtbus Reutlingen'],
   [/^LVL\b|ludwigsburger verkehrslinien/i, 'LVL Ludwigsburg'],
   [/verkehrsbetrieb esslingen|\bSVE\b/i, 'Stadtbus Esslingen'],
