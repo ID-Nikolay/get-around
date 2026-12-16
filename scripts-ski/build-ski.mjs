@@ -31,6 +31,8 @@ out geom qt;`; };
 // states downloaded in parts (south, west, north, east boxes covering the state)
 const PARTS = {
   stmk: [[46.60, 13.50, 47.30, 14.70], [46.60, 14.70, 47.30, 16.20], [47.30, 13.50, 47.90, 14.70], [47.30, 14.70, 47.90, 15.40], [47.30, 15.40, 47.90, 16.20]],
+  // Friuli-Venezia Giulia timed out twice as one answer (16.12.2026): the plain, then the mountains west and east
+  'it-fvg': [[45.55, 12.30, 46.15, 13.95], [46.15, 12.30, 46.70, 13.10], [46.15, 13.10, 46.70, 13.95]],
 };
 // only some states: ONLY=stmk,ktn (the others keep their last files)
 const ONLY = (process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean);
