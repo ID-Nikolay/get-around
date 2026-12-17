@@ -62,15 +62,18 @@ export function collapseTracks(groups, segments, cfg) {
   for (const [k, segs] of cleaned) {
     if (!k.endsWith('|tunnel')) continue;
     const around = cleaned.get(k.split('|')[0]) || [];
-    const ends = around.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]]);
+    // only ends of strokes that carry some of the tunnel's lines (the S-Bahn going on above ground)
+    const ends = around.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]].map(p => [p, new Set(x.s.flatMap(([, l]) => l))]));
     const dist = (p, q) => Math.hypot((p[0] - q[0]) * 111320, (p[1] - q[1]) * 111320 * Math.cos(p[0] * Math.PI / 180));
     const own = segs.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]]);
     for (const x of segs) for (const e of [0, x.ll.length - 1]) {
       const p = x.ll[e];
       if (own.filter(q => dist(p, q) < 10).length > 1) continue;   // joined to more tunnel: not a portal
+      const mine = x.s.flatMap(([, l]) => l);
       let best = null, bd = 150;
-      for (const q of ends) { const d = dist(p, q); if (d < bd) { bd = d; best = q; } }
-      if (best && bd > 1) { if (e === 0) x.ll.unshift([...best]); else x.ll.push([...best]); }
+      for (const [q, ls] of ends) { const d = dist(p, q); if (d < bd && mine.some(l => ls.has(l))) { bd = d; best = q; } }
+      // the end point itself moves there (no right-angled dog-leg at the portal), unless that would leave nothing of the stroke
+      if (best && bd > 1) { if (x.ll.length > 2) x.ll[e] = [...best]; else if (e === 0) x.ll.unshift([...best]); else x.ll.push([...best]); }
     }
   }
   // safety net (16.12.2026): every stretch a line had after the merge must still be drawn for that line after the
@@ -121,7 +124,10 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
         for (const nd of grid.get((ix + dx) + ',' + (iy + dy)) || []) {
           const d = Math.hypot(nd.x - p[0], nd.y - p[1]);
-          if (d < bd && Math.abs(nd.tx * tan[i][0] + nd.ty * tan[i][1]) >= PARALLEL) { bd = d; best = nd; }
+          // …and beside it, not ahead of it: past the end of a branch a track is not matched to its last node over and over
+          // (München Hackerbrücke: 120 m of the main line all fell onto one end node and vanished, 17.12.2026)
+          if (d < bd && Math.abs(nd.tx * tan[i][0] + nd.ty * tan[i][1]) >= PARALLEL
+              && Math.abs((p[0] - nd.x) * nd.tx + (p[1] - nd.y) * nd.ty) <= STEP * 1.5) { bd = d; best = nd; }
         }
       }
       return best;
