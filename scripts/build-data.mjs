@@ -194,11 +194,16 @@ function railLabel(ref, name) {
   const parts = ref.split(';').map(norm).filter(Boolean);
   let label = parts.find(p => /^[A-ZÖ]/i.test(p)) || '';
   // no product in the ref: take it from the name; otherwise it is a regional train ("131 St. Valentin - Kleinreifling" → R)
-  if (!label) { const pm = name.match(/^(RJX|RJ|ICE|IC|EC|EN|NJ|CJX|REX|R|WB|D)\b\s*(\d+)?/); label = pm ? pm[0] : 'R'; }
+  if (!label) {
+    // Italian and other high-speed brands named in full ("Frecciarossa 9411: Bolzano – Roma", "Italo 8905")
+    const brand = name.match(/^(Frecciarossa|Frecciargento|Italo|SuperCity)\b\s*(\d+)?/i);
+    if (brand) label = ({ frecciarossa: 'FR', frecciargento: 'FA', italo: 'ITA', supercity: 'SC' }[brand[1].toLowerCase()]) + (brand[2] ? ' ' + brand[2] : '');
+    else { const pm = name.match(/^(RJX|RJ|ICE|IC|EC|EN|NJ|CJX|REX|R|WB|D|FR|FA|ITA|TGV|SC)\b\s*(\d+)?/); label = pm ? pm[0] : 'R'; }
+  }
   const m = label.match(/^([A-ZÖ]{1,4})\s*(\d+)/i);
   // a line number (ICE 82, REX 3) is kept, a long train number is dropped (R 2345 → R) — except for Railjet, Nightjet,
   // EuroCity and EuroNight, which are named with their number like on the departure boards (RJ 662, NJ 466, EC 113)
-  if (m) label = m[2].length >= 3 && !/^(RJX?|NJ|EC|EN)$/i.test(m[1]) ? m[1] : `${m[1].toUpperCase()} ${m[2]}`;
+  if (m) label = m[2].length >= 3 && !/^(RJX?|NJ|EC|EN|FR|FA|ITA|SC|TGV)$/i.test(m[1]) ? m[1] : `${m[1].toUpperCase()} ${m[2]}`;
   if (/^westbahn$/i.test(label)) label = 'WB';
   return label;
 }
@@ -276,7 +281,8 @@ function osmColour(t) {
 
 function colourFor(cat, ref, t) {
   if (cat === 'bus' || cat === 'tram' || cat === 'coach') return systemFor(cat, ref, t).colour;   // one colour per system
-  if (cat === 'rail') return HIGH_SPEED.match.test(ref) ? HIGH_SPEED.colour : CATEGORIES.rail.colour; // combined network
+  if (cat === 'rail') return HIGH_SPEED.match.test(ref) || HIGH_SPEED.brand.test(`${t.name || ''} ${t.network || ''} ${t.brand || ''}`) || t.service === 'high_speed'
+    ? HIGH_SPEED.colour : CATEGORIES.rail.colour; // combined network
   if (cat === 'airport') return CATEGORIES.airport.colour; // official CAT green
   if (cat === 'ubahn' && UBAHN_COLOURS[ref] && /wiener linien|VOR/i.test(`${t.operator || ''} ${t.network || ''}`)) return UBAHN_COLOURS[ref];   // Vienna only
   if (cat === 'sbahn') return SBAHN_COLOURS[ref] && /VOR|ÖBB|OEBB/i.test(`${t.network || ''} ${t.operator || ''}`) ? SBAHN_COLOURS[ref] : SBAHN_COLOUR;   // one S-Bahn colour; S80 Vienna
