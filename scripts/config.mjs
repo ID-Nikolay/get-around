@@ -310,8 +310,8 @@ export const REROUTE_BBOX = [48.170, 16.305, 48.240, 16.520];   // Vienna's U-Ba
 export const COLLAPSE = {
   // buses and coaches: no curve smoothing (polish) and no curves drawn where a line branches off (tidy) — both are made
   // for railways and cut street corners; buses keep their streets exactly, only the two directions are merged
-  bus:       { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
-  coach:     { tol: 25, centre: 15, shared: 'road', polish: false, tidy: false },
+  bus:       { tol: 40, centre: 25, shared: 'road', polish: false, tidy: false },   // 40 m: both carriageways of a boulevard (Gürtel) are one line
+  coach:     { tol: 40, centre: 25, shared: 'road', polish: false, tidy: false },
   ubahn:     { tol: 150, join: 25 },
   // trams: the two directions (and lines on the same track) as one line; one-way loops on different streets stay
   tram:      { tol: 25, join: 15, cleanup: false },   // no station clean-up: tram junctions are only 100–200 m apart

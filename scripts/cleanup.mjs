@@ -220,8 +220,40 @@ export function cleanupNetwork(segs, anchors = []) {
 
 // buses (16.12.2026): only the knots a bus station leaves behind — junctions closer than 35 m become one point, ramps and loops where the lines also run on the street next to them (within 40 m), turning loops
 // at a stop, and stubs up to 60 m. A bus line's own terminus loop is kept.
+// loose ends: an end within `max` metres of another stroke but not touching it is moved onto it (the two directions of
+// a street merged a few metres apart leave pieces that stop just short of each other: broken-looking bus lines)
+function snapEnds(segs, max) {
+  const C = 0.002, grid = new Map(), cy = 111320;
+  segs.forEach((s, si) => { for (let k = 0; k < s.ll.length - 1; k++) {
+    const a = s.ll[k], b = s.ll[k + 1];
+    for (let i = Math.floor(Math.min(a[0], b[0]) / C); i <= Math.floor(Math.max(a[0], b[0]) / C); i++)
+      for (let j = Math.floor(Math.min(a[1], b[1]) / C); j <= Math.floor(Math.max(a[1], b[1]) / C); j++) { const key = i + ',' + j; if (!grid.has(key)) grid.set(key, []); grid.get(key).push([si, k]); }
+  } });
+  const ends = segs.flatMap((s, si) => [[si, 0], [si, s.ll.length - 1]]);
+  const touching = (p, si) => ends.some(([sj, e]) => sj !== si && Math.hypot((segs[sj].ll[e][0] - p[0]) * cy, (segs[sj].ll[e][1] - p[1]) * cy * Math.cos(p[0] * Math.PI / 180)) < 3);
+  for (const [si, e] of ends) {
+    const p = segs[si].ll[e], cx = cy * Math.cos(p[0] * Math.PI / 180);
+    if (touching(p, si)) continue;
+    let best = null, bd = max;
+    // prefer another stroke's end, then any point along another stroke
+    for (const [sj, ej] of ends) if (sj !== si) { const q = segs[sj].ll[ej], d = Math.hypot((q[0] - p[0]) * cy, (q[1] - p[1]) * cx); if (d < bd) { bd = d; best = q; } }
+    if (!best) for (let i = Math.floor(p[0] / C) - 1; i <= Math.floor(p[0] / C) + 1; i++) for (let j = Math.floor(p[1] / C) - 1; j <= Math.floor(p[1] / C) + 1; j++)
+      for (const [sj, k] of grid.get(i + ',' + j) || []) {
+        if (sj === si) continue;
+        const a = segs[sj].ll[k], b = segs[sj].ll[k + 1];
+        const ax = (a[1] - p[1]) * cx, ay = (a[0] - p[0]) * cy, bx = (b[1] - p[1]) * cx, by = (b[0] - p[0]) * cy;
+        const L2 = (bx - ax) ** 2 + (by - ay) ** 2, t = L2 ? Math.max(0, Math.min(1, -(ax * (bx - ax) + ay * (by - ay)) / L2)) : 0;
+        const qx = ax + t * (bx - ax), qy = ay + t * (by - ay), d = Math.hypot(qx, qy);
+        if (d < bd) { bd = d; best = [p[0] + qy / cy, p[1] + qx / cx]; }
+      }
+    if (best && bd > 0.5) segs[si].ll[e] = [best[0], best[1]];
+  }
+  return segs;
+}
+
 export function cleanupRoads(segs) {
   if (!segs.length) return segs;
+  segs = snapEnds(segs, 35);
   const o = { d: 45, inner: 250, sep: 70, detour: 400, bub: 700, spur: 60 };
   return dropSpurs(dropDoubles(splitAtTouches(contract(segs, o)), o), o);
 }
