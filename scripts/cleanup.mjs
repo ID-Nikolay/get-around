@@ -222,6 +222,6 @@ export function cleanupNetwork(segs, anchors = []) {
 // at a stop, and stubs up to 60 m. A bus line's own terminus loop is kept.
 export function cleanupRoads(segs) {
   if (!segs.length) return segs;
-  const o = { d: 35, inner: 150, sep: 40, detour: 250, bub: 400, spur: 60 };
+  const o = { d: 45, inner: 250, sep: 70, detour: 400, bub: 700, spur: 60 };
   return dropSpurs(dropDoubles(splitAtTouches(contract(segs, o)), o), o);
 }

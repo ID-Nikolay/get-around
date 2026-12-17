@@ -832,13 +832,13 @@ export function restoreGaps(before, after, tol) {
 
 // debug (16.12.2026): the railway strokes of a few problem spots before the merge, after it and after the clean-up,
 // written to data/debug/ so they can be looked at without downloading OpenStreetMap again
-const DEBUG_BOXES = { 'muenchen-hackerbruecke': [48.136, 11.525, 48.146, 11.560], 'stuttgart-hbf': [48.780, 9.175, 48.792, 9.190] };
+const DEBUG_BOXES = { 'muenchen-hackerbruecke': [48.136, 11.525, 48.146, 11.560], 'stuttgart-hbf': [48.780, 9.175, 48.792, 9.190], 'wien-hbf-bus': [48.181, 16.366, 48.189, 16.382] };
 function debugDump(done, cleaned) {
   try {
     for (const [name, b] of Object.entries(DEBUG_BOXES)) {
       const inBox = x => x.ll.some(p => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]);
       const pick = arr => arr.filter(inBox).map(x => ({ ll: x.ll.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), s: x.s }));
-      const fams = done.filter(([k, f]) => !f.roads && f.strokes.some(inBox))
+      const fams = done.filter(([k, f]) => (name.endsWith('-bus') ? f.roads : !f.roads) && f.strokes.some(inBox))
         .map(([k, f, res]) => ({ family: k, strokes: pick(f.strokes), merged: pick(res), cleaned: pick(cleaned.get(k) || []) }));
       if (!fams.length) continue;
       mkdirSync('data/debug', { recursive: true });
