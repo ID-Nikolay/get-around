@@ -839,8 +839,11 @@ function debugDump(done, cleaned, mergedCopy) {
     for (const [name, b] of Object.entries(DEBUG_BOXES)) {
       const inBox = x => x.ll.some(p => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]);
       const pick = arr => arr.filter(inBox).map(x => ({ ll: x.ll.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), s: x.s }));
+      // input strokes from a wider area (1.5 km around): tracks just outside the box take part in the merge too
+      const m = 0.015, wide = x => x.ll.some(p => p[0] >= b[0] - m && p[0] <= b[2] + m && p[1] >= b[1] - m * 1.5 && p[1] <= b[3] + m * 1.5);
+      const pickWide = arr => arr.filter(wide).map(x => ({ ll: x.ll.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]), s: x.s }));
       const fams = done.filter(([k, f]) => (name.endsWith('-bus') ? f.roads : !f.roads) && f.strokes.some(inBox))
-        .map(([k, f]) => ({ family: k, strokes: pick(f.strokes), merged: pick(mergedCopy.get(k) || []), cleaned: pick(cleaned.get(k) || []) }));
+        .map(([k, f]) => ({ family: k, lat0: f.strokes.reduce((t, x) => t + x.ll.reduce((u, p) => u + p[0], 0), 0) / f.strokes.reduce((t, x) => t + x.ll.length, 0), strokes: pickWide(f.strokes), merged: pick(mergedCopy.get(k) || []), cleaned: pick(cleaned.get(k) || []) }));
       if (!fams.length) continue;
       mkdirSync('data/debug', { recursive: true });
       writeFileSync(`data/debug/${name}.json`, JSON.stringify(fams));
