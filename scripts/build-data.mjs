@@ -610,7 +610,8 @@ function tidyRail(groups, segs, stations) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += ends.get(`${a + i},${b + j}`) || 0; return n; };
   for (const seg of segs) for (const p of [seg.ll[0], seg.ll[seg.ll.length - 1]]) ends.set(key(p), (ends.get(key(p)) || 0) + 1);
   const len = ll => ll.reduce((t, p, i) => i ? t + distM(ll[i - 1], p) : 0, 0);
-  const stationNear = p => stations.some(st => Math.abs(st.a - p[0]) < 0.003 && Math.abs(st.o - p[1]) < 0.004 && distM([st.a, st.o], p) < 150);
+  // a terminus (Stuttgart, München Hbf): the tracks end at the platforms, up to ~400 m from the station's point
+  const stationNear = p => stations.some(st => Math.abs(st.a - p[0]) < 0.005 && Math.abs(st.o - p[1]) < 0.007 && distM([st.a, st.o], p) < 400);
   let dropped = 0;
   const out = segs.filter(seg => {
     if (!seg.s.every(([g]) => groups[g].c === 'rail') || len(seg.ll) > 600) return true;
