@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T23:01:02.366Z",
+ "generated": "2026-12-17T02:11:58.097Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -129,10 +129,10 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1525069,
+   "bytes": 1525649,
    "routes": 2137,
    "skippedReplacement": 29,
-   "segments": 3847,
+   "segments": 3848,
    "stations": 7301
   },
   {
@@ -309,10 +309,10 @@
    "id": "bus-bw-ka",
    "label": "Bus — Karlsruhe",
    "file": "bus-bw-ka.json",
-   "bytes": 899008,
-   "routes": 1123,
+   "bytes": 900864,
+   "routes": 1118,
    "skippedReplacement": 5,
-   "segments": 6817,
+   "segments": 6848,
    "stations": 3048
   },
   {
@@ -399,7 +399,7 @@
    "id": "bus-cz-31",
    "label": "Bus — Jihočeský kraj",
    "file": "bus-cz-31.json",
-   "bytes": 226361,
+   "bytes": 226332,
    "routes": 238,
    "skippedReplacement": 0,
    "segments": 1223,
@@ -449,11 +449,21 @@
    "id": "bus-it-fvg",
    "label": "Bus — Friuli-Venezia Giulia",
    "file": "bus-it-fvg.json",
-   "bytes": 488059,
+   "bytes": 488150,
    "routes": 627,
    "skippedReplacement": 0,
    "segments": 3163,
    "stations": 2011
+  },
+  {
+   "id": "bus-si",
+   "label": "Bus — Slovenija",
+   "file": "bus-si.json",
+   "bytes": 364012,
+   "routes": 379,
+   "skippedReplacement": 1,
+   "segments": 2207,
+   "stations": 1194
   }
  ],
  "planned": [
@@ -483,7 +493,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 10010,
+ "lines": 10284,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
