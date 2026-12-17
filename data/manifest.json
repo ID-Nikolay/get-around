@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T19:46:23.445Z",
+ "generated": "2026-12-16T23:01:02.366Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -229,21 +229,21 @@
    "id": "bus-by-obb",
    "label": "Bus — Oberbayern",
    "file": "bus-by-obb.json",
-   "bytes": 2559610,
-   "routes": 6662,
-   "skippedReplacement": 15,
-   "segments": 16600,
-   "stations": 10972
+   "bytes": 2545964,
+   "routes": 6474,
+   "skippedReplacement": 8,
+   "segments": 16318,
+   "stations": 10944
   },
   {
    "id": "bus-by-ndb",
    "label": "Bus — Niederbayern",
    "file": "bus-by-ndb.json",
-   "bytes": 1177197,
-   "routes": 1527,
+   "bytes": 1185127,
+   "routes": 1536,
    "skippedReplacement": 2,
-   "segments": 6509,
-   "stations": 5276
+   "segments": 6543,
+   "stations": 5311
   },
   {
    "id": "bus-by-opf",
@@ -251,7 +251,7 @@
    "file": "bus-by-opf.json",
    "bytes": 561989,
    "routes": 975,
-   "skippedReplacement": 0,
+   "skippedReplacement": 2,
    "segments": 2958,
    "stations": 2723
   },
@@ -269,11 +269,11 @@
    "id": "bus-by-mfr",
    "label": "Bus — Mittelfranken",
    "file": "bus-by-mfr.json",
-   "bytes": 516514,
-   "routes": 873,
+   "bytes": 523108,
+   "routes": 888,
    "skippedReplacement": 1,
-   "segments": 3458,
-   "stations": 2283
+   "segments": 3512,
+   "stations": 2305
   },
   {
    "id": "bus-by-ufr",
@@ -289,11 +289,11 @@
    "id": "bus-by-swb",
    "label": "Bus — Schwaben",
    "file": "bus-by-swb.json",
-   "bytes": 768129,
-   "routes": 1715,
+   "bytes": 792516,
+   "routes": 1720,
    "skippedReplacement": 3,
-   "segments": 4891,
-   "stations": 3386
+   "segments": 5086,
+   "stations": 3418
   },
   {
    "id": "bus-bw-s",
@@ -449,7 +449,7 @@
    "id": "bus-it-fvg",
    "label": "Bus — Friuli-Venezia Giulia",
    "file": "bus-it-fvg.json",
-   "bytes": 487452,
+   "bytes": 488059,
    "routes": 627,
    "skippedReplacement": 0,
    "segments": 3163,
@@ -483,7 +483,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 9996,
+ "lines": 10010,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
