@@ -35,8 +35,9 @@ export function collapseTracks(groups, segments, cfg) {
       // tracks above them (Stuttgart Hbf, where the S-Bahn tunnel runs ~100 m from the platforms)
       // (only real tunnels: a short covered stretch under a road bridge stays with the tracks around it — München Hackerbrücke)
       if (seg.tun && seg.s.every(([g]) => groups[g].c === 'sbahn') && lenM(seg.ll) >= 400) k += '|tunnel';
-      // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact)
-      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false, tidy: c.tidy ?? true, cleanup: c.cleanup ?? true, join: c.join ? { key: c.joinKey || groups[e[0]].c, tol: c.join, cleanup: c.cleanup ?? true } : null, strokes: [] });
+      // polish (curve smoothing): railways yes, buses no — buses turn at street corners (roads: keep corners exact);
+      // trams keep their street corners too (corners: true)
+      if (!fams.has(k)) fams.set(k, { tol: c.tol, centre: c.centre || c.tol, polish: c.polish ?? !!c.shared, roads: c.polish === false || !!c.corners, tidy: c.tidy ?? true, cleanup: c.cleanup ?? true, join: c.join ? { key: c.joinKey || groups[e[0]].c, tol: c.join, cleanup: c.cleanup ?? true } : null, strokes: [] });
       if (!byFam.has(k)) byFam.set(k, []);
       byFam.get(k).push(e);
     }
@@ -55,7 +56,7 @@ export function collapseTracks(groups, segments, cfg) {
   const cleaned = new Map();
   for (const [k, f, res] of done) {
     if (!f.join) { cleaned.set(k, f.roads ? cleanupRoads(res) : !f.cleanup ? res : cleanupNetwork(res, anchorsFor(k))); continue; }   // stations tidied (cleanup.mjs); buses: only bus-station knots; trams: none
-    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, strokes: [] });
+    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, tidy: f.tidy, corners: f.roads, strokes: [] });
     joins.get(f.join.key).strokes.push(...res.map(x => ({ ll: x.ll, s: x.s })));
   }
   // a tunnel's ends are joined to the nearest end of the tracks around it (within 150 m), so the line runs on into
@@ -83,7 +84,7 @@ export function collapseTracks(groups, segments, cfg) {
   for (const [k, f, res] of done) if (cleaned.has(k) && !f.roads && f.cleanup) cleaned.set(k, restoreGaps(res, cleaned.get(k), 130));
   debugDump(done, cleaned, mergedCopy);
   for (const segs of cleaned.values()) out.push(...segs);
-  for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, true, false, false); out.push(...(j.cleanup ? cleanupNetwork(res) : res)); }
+  for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, j.tidy, false, j.corners); out.push(...(j.cleanup ? cleanupNetwork(res) : res)); }
   return out;
 }
 
@@ -833,7 +834,7 @@ export function restoreGaps(before, after, tol) {
 
 // debug (16.12.2026): the railway strokes of a few problem spots before the merge, after it and after the clean-up,
 // written to data/debug/ so they can be looked at without downloading OpenStreetMap again
-const DEBUG_BOXES = { 'muenchen-hackerbruecke': [48.136, 11.525, 48.146, 11.560], 'stuttgart-hbf': [48.780, 9.175, 48.792, 9.190], 'wien-hbf-bus': [48.181, 16.366, 48.189, 16.382] };
+const DEBUG_BOXES = { 'wien-karlsplatz-tram': [48.198, 16.366, 48.205, 16.378], 'muenchen-hackerbruecke': [48.136, 11.525, 48.146, 11.560], 'stuttgart-hbf': [48.780, 9.175, 48.792, 9.190], 'wien-hbf-bus': [48.181, 16.366, 48.189, 16.382] };
 function debugDump(done, cleaned, mergedCopy) {
   try {
     for (const [name, b] of Object.entries(DEBUG_BOXES)) {

@@ -330,7 +330,10 @@ export const COLLAPSE = {
   coach:     { tol: 40, centre: 25, shared: 'road', polish: false, tidy: false },
   ubahn:     { tol: 150, join: 25 },
   // trams: the two directions (and lines on the same track) as one line; one-way loops on different streets stay
-  tram:      { tol: 25, join: 15, cleanup: false },   // no station clean-up: tram junctions are only 100–200 m apart
+  // trams run in the street: no station clean-up (junctions are only 100–200 m apart) and no smoothed curves at branches
+  // (tidy: false) — those cut corners through buildings (Wien Karlsplatz / Schwarzenbergplatz, 18.12.2026); the line keeps
+  // the shape of the tracks
+  tram:      { tol: 25, join: 15, cleanup: false, tidy: false, corners: true },
   lightrail: { tol: 150, join: 25 },
   // S-Bahn and main line merged together (16.12.2026): trains running the same way are one bundle, even on separate
   // tracks side by side (Wien Meidling – Hbf, München Pasing – Hbf); the station clean-up folds the remaining parallel
