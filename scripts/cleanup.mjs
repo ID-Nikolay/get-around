@@ -253,7 +253,10 @@ function snapEnds(segs, max) {
 
 export function cleanupRoads(segs) {
   if (!segs.length) return segs;
-  segs = snapEnds(segs, 35);
+  segs = splitAtTouches(snapEnds(segs, 35));   // split where a loose end was joined on, so the junction can be contracted
   const o = { d: 45, inner: 250, sep: 70, detour: 400, bub: 700, spur: 60 };
-  return dropSpurs(dropDoubles(splitAtTouches(contract(segs, o)), o), o);
+  const out = dropSpurs(dropDoubles(splitAtTouches(contract(segs, o)), o), o);
+  // leftovers of a bus station: pieces of no length and small loops that start and end at the same point
+  return out.filter(x => { const a = x.ll[0], z = x.ll[x.ll.length - 1], len = length(x.ll);
+    return len > 1 && !(Math.abs(a[0] - z[0]) < 1e-5 && Math.abs(a[1] - z[1]) < 1e-5 && len < 150); });
 }
