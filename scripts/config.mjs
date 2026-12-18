@@ -39,6 +39,18 @@ export const STATES = [
   { code: 'IT-BL', id: 'it-bl', name: 'Belluno', ownColours: true, anyLevel: true, bbox: [45.80, 11.60, 46.70, 12.90] },
   { code: 'IT-36', id: 'it-fvg', name: 'Friuli-Venezia Giulia', ownColours: true, anyLevel: true, bbox: [45.55, 12.30, 46.70, 13.95] },
   { code: 'SI', id: 'si', name: 'Slovenija', ownColours: true, bbox: [45.40, 13.35, 46.90, 16.65] },
+  // #30 Expansion 2, first batch (18.12.2026): Trentino, north-western Croatia, western Hungary, western Slovakia
+  { code: 'IT-TN', id: 'it-tn', name: 'Trentino', ownColours: true, anyLevel: true, bbox: [45.67, 10.45, 46.54, 11.97] },
+  { code: 'HR-21', id: 'hr-21', name: 'Grad Zagreb', ownColours: true, anyLevel: true, bbox: [45.60, 15.75, 45.97, 16.25] },
+  { code: 'HR-01', id: 'hr-01', name: 'Zagrebačka županija', ownColours: true, anyLevel: true, bbox: [45.40, 15.45, 46.15, 16.65] },
+  { code: 'HR-02', id: 'hr-02', name: 'Krapinsko-zagorska', ownColours: true, anyLevel: true, bbox: [45.90, 15.55, 46.30, 16.20] },
+  { code: 'HR-05', id: 'hr-05', name: 'Varaždinska', ownColours: true, anyLevel: true, bbox: [46.05, 15.90, 46.45, 16.75] },
+  { code: 'HR-20', id: 'hr-20', name: 'Međimurska', ownColours: true, anyLevel: true, bbox: [46.25, 16.20, 46.56, 16.65] },
+  { code: 'HU-ZA', id: 'hu-za', name: 'Zala', ownColours: true, anyLevel: true, bbox: [46.40, 16.35, 47.15, 17.45] },
+  { code: 'HU-VE', id: 'hu-ve', name: 'Veszprém', ownColours: true, anyLevel: true, bbox: [46.80, 17.15, 47.50, 18.25] },
+  { code: 'HU-KE', id: 'hu-ke', name: 'Komárom-Esztergom', ownColours: true, anyLevel: true, bbox: [47.40, 17.75, 47.85, 18.85] },
+  { code: 'SK-NI', id: 'sk-ni', name: 'Nitra', ownColours: true, bbox: [47.72, 17.70, 48.70, 18.90] },
+  { code: 'SK-TC', id: 'sk-tc', name: 'Trenčín', ownColours: true, bbox: [48.55, 17.50, 49.35, 18.95] },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
 export const areaOf = code => code.includes('-')
@@ -148,7 +160,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
@@ -160,6 +172,10 @@ export const CITY_BUS_OPERATORS = [
   [/^SWU\b|stadtwerke ulm/i, 'SWU Ulm'],
   [/tübus/i, 'TüBus Tübingen'],
   [/dopravný podnik bratislava|\bDPB\b/i, 'DPB Bratislava'],
+  [/zagrebački električni tramvaj|\bZET\b/i, 'ZET Zagreb'],
+  [/arriva nitra.*mhd|mhd nitra/i, 'MHD Nitra'],
+  [/mhd trenčín|sad trenčín.*mhd/i, 'MHD Trenčín'],
+  [/v-busz|veszprém.*helyi/i, 'V-Busz Veszprém'],
   [/dopravní podnik města brna|\bDPMB\b/i, 'DPMB Brno'],
   [/dopravní podnik města české budějovice|\bDPMČB\b/i, 'DPMČB České Budějovice'],
   [/dopravní podnik města znojma|znojemská dopravní/i, 'MHD Znojmo'],
