@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T08:02:18.993Z",
+ "generated": "2026-12-18T13:41:27.466Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -338,6 +338,58 @@
     16.1451,
     46.1949,
     16.1475
+   ]
+  },
+  {
+   "id": "hu-za",
+   "name": "Zala",
+   "file": "hu-za.json",
+   "lifts": 3,
+   "slopes": 1,
+   "bbox": [
+    46.7501,
+    16.8245,
+    46.8129,
+    17.317
+   ]
+  },
+  {
+   "id": "hu-ve",
+   "name": "Veszprém",
+   "file": "hu-ve.json",
+   "lifts": 12,
+   "slopes": 16,
+   "bbox": [
+    46.9398,
+    17.8635,
+    47.2133,
+    18.0264
+   ]
+  },
+  {
+   "id": "hu-ke",
+   "name": "Komárom-Esztergom",
+   "file": "hu-ke.json",
+   "lifts": 1,
+   "slopes": 7,
+   "bbox": [
+    47.5107,
+    18.4618,
+    47.7225,
+    18.9101
+   ]
+  },
+  {
+   "id": "sk-ni",
+   "name": "Nitra",
+   "file": "sk-ni.json",
+   "lifts": 3,
+   "slopes": 0,
+   "bbox": [
+    48.0273,
+    18.0383,
+    48.6574,
+    18.3728
    ]
   }
  ]
