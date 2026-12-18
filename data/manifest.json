@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T08:08:33.228Z",
+ "generated": "2026-12-18T13:41:42.735Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -184,17 +184,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1625843,
-   "routes": 2377,
+   "bytes": 1635208,
+   "routes": 2407,
    "skippedReplacement": 29,
-   "segments": 4488,
-   "stations": 7771
+   "segments": 4505,
+   "stations": 7817
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 733057,
+   "bytes": 733583,
    "routes": 1057,
    "skippedReplacement": 10,
    "segments": 4243,
@@ -204,7 +204,7 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1727787,
+   "bytes": 1727860,
    "routes": 4813,
    "skippedReplacement": 7,
    "segments": 8405,
@@ -244,10 +244,10 @@
    "id": "bus-ktn",
    "label": "Bus — Kärnten",
    "file": "bus-ktn.json",
-   "bytes": 564993,
+   "bytes": 564900,
    "routes": 725,
    "skippedReplacement": 4,
-   "segments": 2341,
+   "segments": 2342,
    "stations": 2399
   },
   {
@@ -274,20 +274,20 @@
    "id": "bus-vbg",
    "label": "Bus — Vorarlberg",
    "file": "bus-vbg.json",
-   "bytes": 370113,
-   "routes": 445,
+   "bytes": 370206,
+   "routes": 413,
    "skippedReplacement": 0,
-   "segments": 1588,
-   "stations": 1900
+   "segments": 1607,
+   "stations": 1892
   },
   {
    "id": "bus-by-obb",
    "label": "Bus — Oberbayern",
    "file": "bus-by-obb.json",
-   "bytes": 2430394,
-   "routes": 6474,
+   "bytes": 2424901,
+   "routes": 6473,
    "skippedReplacement": 8,
-   "segments": 14387,
+   "segments": 14406,
    "stations": 10944
   },
   {
@@ -314,21 +314,21 @@
    "id": "bus-by-ofr",
    "label": "Bus — Oberfranken",
    "file": "bus-by-ofr.json",
-   "bytes": 502523,
+   "bytes": 502449,
    "routes": 1096,
    "skippedReplacement": 3,
-   "segments": 3195,
+   "segments": 3194,
    "stations": 1633
   },
   {
    "id": "bus-by-mfr",
    "label": "Bus — Mittelfranken",
    "file": "bus-by-mfr.json",
-   "bytes": 503741,
-   "routes": 888,
+   "bytes": 504134,
+   "routes": 896,
    "skippedReplacement": 1,
    "segments": 3153,
-   "stations": 2305
+   "stations": 2309
   },
   {
    "id": "bus-by-ufr",
@@ -384,21 +384,21 @@
    "id": "bus-bw-tue",
    "label": "Bus — Tübingen",
    "file": "bus-bw-tue.json",
-   "bytes": 785636,
-   "routes": 1042,
+   "bytes": 797236,
+   "routes": 1043,
    "skippedReplacement": 3,
-   "segments": 4006,
-   "stations": 3868
+   "segments": 4034,
+   "stations": 3869
   },
   {
    "id": "bus-ch-sg",
    "label": "Bus — St. Gallen",
    "file": "bus-ch-sg.json",
-   "bytes": 264021,
-   "routes": 495,
+   "bytes": 265045,
+   "routes": 497,
    "skippedReplacement": 0,
-   "segments": 1169,
-   "stations": 1822
+   "segments": 1173,
+   "stations": 1830
   },
   {
    "id": "bus-ch-gr",
@@ -484,11 +484,11 @@
    "id": "bus-it-bz",
    "label": "Bus — Südtirol",
    "file": "bus-it-bz.json",
-   "bytes": 621795,
-   "routes": 593,
+   "bytes": 626182,
+   "routes": 591,
    "skippedReplacement": 2,
-   "segments": 2192,
-   "stations": 2968
+   "segments": 2212,
+   "stations": 2992
   },
   {
    "id": "bus-it-bl",
@@ -504,21 +504,31 @@
    "id": "bus-it-fvg",
    "label": "Bus — Friuli-Venezia Giulia",
    "file": "bus-it-fvg.json",
-   "bytes": 462107,
-   "routes": 627,
+   "bytes": 471441,
+   "routes": 628,
    "skippedReplacement": 0,
-   "segments": 2720,
-   "stations": 2011
+   "segments": 2714,
+   "stations": 2066
   },
   {
    "id": "bus-si",
    "label": "Bus — Slovenija",
    "file": "bus-si.json",
-   "bytes": 347522,
-   "routes": 379,
+   "bytes": 340957,
+   "routes": 377,
    "skippedReplacement": 1,
-   "segments": 1962,
-   "stations": 1194
+   "segments": 1957,
+   "stations": 1193
+  },
+  {
+   "id": "bus-it-tn",
+   "label": "Bus — Trentino",
+   "file": "bus-it-tn.json",
+   "bytes": 413728,
+   "routes": 501,
+   "skippedReplacement": 2,
+   "segments": 1790,
+   "stations": 1969
   },
   {
    "id": "bus-hr-21",
@@ -541,6 +551,26 @@
    "stations": 0
   },
   {
+   "id": "bus-hr-20",
+   "label": "Bus — Međimurska",
+   "file": "bus-hr-20.json",
+   "bytes": 162,
+   "routes": 1,
+   "skippedReplacement": 0,
+   "segments": 1,
+   "stations": 0
+  },
+  {
+   "id": "bus-hu-ve",
+   "label": "Bus — Veszprém",
+   "file": "bus-hu-ve.json",
+   "bytes": 56904,
+   "routes": 92,
+   "skippedReplacement": 0,
+   "segments": 292,
+   "stations": 289
+  },
+  {
    "id": "bus-hu-ke",
    "label": "Bus — Komárom-Esztergom",
    "file": "bus-hu-ke.json",
@@ -559,6 +589,16 @@
    "skippedReplacement": 0,
    "segments": 420,
    "stations": 356
+  },
+  {
+   "id": "bus-sk-tc",
+   "label": "Bus — Trenčín",
+   "file": "bus-sk-tc.json",
+   "bytes": 50686,
+   "routes": 99,
+   "skippedReplacement": 0,
+   "segments": 327,
+   "stations": 232
   }
  ],
  "planned": [
@@ -588,7 +628,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 10642,
+ "lines": 10911,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
