@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T23:00:57.829Z",
+ "generated": "2026-12-18T08:02:18.993Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -299,6 +299,45 @@
     13.4663,
     46.6016,
     15.7602
+   ]
+  },
+  {
+   "id": "it-tn",
+   "name": "Trentino",
+   "file": "it-tn.json",
+   "lifts": 298,
+   "slopes": 1029,
+   "bbox": [
+    45.7588,
+    10.5118,
+    46.5092,
+    11.9038
+   ]
+  },
+  {
+   "id": "hr-01",
+   "name": "Zagrebačka županija",
+   "file": "hr-01.json",
+   "lifts": 3,
+   "slopes": 10,
+   "bbox": [
+    45.5993,
+    15.8111,
+    45.907,
+    15.9533
+   ]
+  },
+  {
+   "id": "hr-05",
+   "name": "Varaždinska",
+   "file": "hr-05.json",
+   "lifts": 1,
+   "slopes": 1,
+   "bbox": [
+    46.1935,
+    16.1451,
+    46.1949,
+    16.1475
    ]
   }
  ]
