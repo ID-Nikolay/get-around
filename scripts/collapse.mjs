@@ -18,8 +18,9 @@ const STEP = 8;          // resample tracks every 8 m
 const MIN_RUN = 4;       // a parallel stretch must be ≥ 4 points (~30 m) to count (stops crossings from snapping)
 const MAX_GAP = 4;       // short non-parallel gaps inside a shared stretch are bridged
 const PARALLEL = 0.8;    // |cos| between directions to count as running alongside
+const PARALLEL_TRAM = 0.92;   // trams: where another line turns off, the line going straight on must not follow it into the bend (Wien Hbf: 18 / O)
 
-import { cleanupNetwork, cleanupRoads } from './cleanup.mjs';
+import { cleanupNetwork, cleanupRoads, easeSteps, dropHooks, splitAtTouches, healBreaks } from './cleanup.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const lenM = ll => { let d = 0; for (let i = 1; i < ll.length; i++) d += Math.hypot((ll[i][0] - ll[i - 1][0]) * 111320, (ll[i][1] - ll[i - 1][1]) * 111320 * Math.cos(ll[i][0] * Math.PI / 180)); return d; };
 export function collapseTracks(groups, segments, cfg) {
@@ -46,7 +47,7 @@ export function collapseTracks(groups, segments, cfg) {
   }
   // two passes: the second one cleans up tracks that only became parallel after the first merge
   const twice = (strokes, tol, centre, tidy, polish, roads) =>
-    collapseFamily(collapseFamily(strokes, tol, centre, false, false, roads).map(x => ({ ll: x.ll, s: x.s })), tol, centre, tidy, polish, roads);
+    collapseFamily((x => roads ? splitAtTouches(x, 1) : x)(collapseFamily(strokes, tol, centre, false, false, roads).map(x => ({ ll: x.ll, s: x.s }))), tol, centre, tidy, polish, roads);
   const joins = new Map();   // join: lines collapsed on their own first, then lines of one category on the same track joined
   const done = [...fams].map(([k, f]) => [k, f, twice(f.strokes, f.tol, f.centre, f.tidy, f.polish, f.roads)]);
   const mergedCopy = new Map(done.map(([k, , res]) => [k, res.map(x => ({ ll: x.ll.map(p => [...p]), s: x.s }))]));   // for the debug dump: the clean-up changes strokes in place   // tidy: false → no curves drawn at branches (buses)
@@ -55,8 +56,9 @@ export function collapseTracks(groups, segments, cfg) {
   const anchorsFor = k => done.filter(([k2]) => k2 !== k && k2.split('|')[0] === k.split('|')[0]).flatMap(([, , r]) => r.flatMap(x => [x.ll[0], x.ll[x.ll.length - 1]]));
   const cleaned = new Map();
   for (const [k, f, res] of done) {
-    if (!f.join) { cleaned.set(k, f.roads ? cleanupRoads(res) : !f.cleanup ? res : cleanupNetwork(res, anchorsFor(k))); continue; }   // stations tidied (cleanup.mjs); buses: only bus-station knots; trams: none
-    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, tidy: f.tidy, corners: f.roads, strokes: [] });
+    if (!f.join) { cleaned.set(k, f.roads ? cleanupRoads(res, f.strokes) : !f.cleanup ? res : cleanupNetwork(res, anchorsFor(k))); continue; }   // stations tidied (cleanup.mjs); buses: only bus-station knots; trams: none
+    if (!joins.has(f.join.key)) joins.set(f.join.key, { tol: f.join.tol, cleanup: f.join.cleanup, tidy: f.tidy, corners: f.roads, strokes: [], raw: [] });
+    if (f.roads) joins.get(f.join.key).raw.push(...f.strokes);
     joins.get(f.join.key).strokes.push(...res.map(x => ({ ll: x.ll, s: x.s })));
   }
   // a tunnel's ends are joined to the nearest end of the tracks around it (within 150 m), so the line runs on into
@@ -84,7 +86,7 @@ export function collapseTracks(groups, segments, cfg) {
   for (const [k, f, res] of done) if (cleaned.has(k) && !f.roads && f.cleanup) cleaned.set(k, restoreGaps(res, cleaned.get(k), 130));
   debugDump(done, cleaned, mergedCopy);
   for (const segs of cleaned.values()) out.push(...segs);
-  for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, j.tidy, false, j.corners); out.push(...(j.cleanup ? cleanupNetwork(res) : res)); }
+  for (const j of joins.values()) { const res = twice(j.strokes, j.tol, j.tol, j.tidy, false, j.corners); out.push(...(j.cleanup ? cleanupNetwork(res) : j.corners ? easeSteps(splitAtTouches(healBreaks(dropHooks(res), j.raw), 4), j.raw) : res)); }
   return out;
 }
 
@@ -114,6 +116,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
   const gk = (x, y) => Math.floor(x / cell) + ',' + Math.floor(y / cell);
   const polys = [];   // {nodes: [node], head, tail}
   const links = [];   // {a, b, use}
+  const landed = [];  // [end point of a stroke, network node it landed on, its lines]
   const addUse = (node, sig) => { for (const [g, ls] of sig) { let s = node.use.get(g); if (!s) node.use.set(g, s = new Set()); ls.forEach(l => s.add(l)); } };
   const addPos = (node, sid, p) => { let a = node.acc.get(sid); if (!a) node.acc.set(sid, a = [0, 0, 0]); a[0] += p[0]; a[1] += p[1]; a[2]++; };
 
@@ -128,7 +131,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
           const d = Math.hypot(nd.x - p[0], nd.y - p[1]);
           // …and beside it, not ahead of it: past the end of a branch a track is not matched to its last node over and over
           // (München Hackerbrücke: 120 m of the main line all fell onto one end node and vanished, 17.12.2026)
-          if (d < bd && Math.abs(nd.tx * tan[i][0] + nd.ty * tan[i][1]) >= PARALLEL
+          if (d < bd && Math.abs(nd.tx * tan[i][0] + nd.ty * tan[i][1]) >= (roads && tol <= 25 ? PARALLEL_TRAM : PARALLEL)
               && Math.abs((p[0] - nd.x) * nd.tx + (p[1] - nd.y) * nd.ty) <= STEP * 1.5) { bd = d; best = nd; }
         }
       }
@@ -137,11 +140,11 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
     // 2. drop short matched runs in the middle (crossings, brushing past another track)
     runs(m, x => x != null).forEach(([a, b]) => { if (b - a < MIN_RUN && a > 0 && b < m.length) for (let i = a; i < b; i++) m[i] = null; });
     // 3. walk the stroke
-    const newPolys = [];
+    const newPolys = [], at = [];   // at: the network node each end of the stroke landed on
     let prev = null, i = 0;
     while (i < pts.length) {
       if (m[i]) {
-        const nd = m[i];
+        const nd = m[i]; if (i === 0) at[0] = nd; if (i === pts.length - 1) at[1] = nd;
         addPos(nd, st.id, pts[i]); addUse(nd, st.sig);
         if (prev && prev !== nd) connect(prev, nd, st.sig);
         prev = nd; i++; continue;
@@ -154,7 +157,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
       for (let k = i; k < j; k++) {
         const nd = { x: pts[k][0], y: pts[k][1], tx: tan[k][0], ty: tan[k][1], acc: new Map(), use: new Map(), poly: null, idx: nodes.length };
         addPos(nd, st.id, pts[k]); addUse(nd, st.sig);
-        nodes.push(nd);
+        nodes.push(nd); if (k === 0) at[0] = nd; if (k === pts.length - 1) at[1] = nd;
       }
       const poly = { nodes, head: prev, tail: next, sig: st.sig };
       nodes.forEach(nd => { nd.poly = poly; });
@@ -162,6 +165,7 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
       prev = null; i = j;
     }
     // index the new nodes only now, so a stroke never matches itself
+    landed.push([pts[0], at[0], st.sig], [pts[pts.length - 1], at[1], st.sig]);
     for (const p of newPolys) for (const nd of p.nodes) { const k = gk(nd.x, nd.y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(nd); }
   }
 
@@ -170,6 +174,19 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
       const [lo, hi] = a.idx < b.idx ? [a.idx, b.idx] : [b.idx, a.idx];
       for (let k = lo; k <= hi; k++) addUse(a.poly.nodes[k], sig);
     } else links.push({ a, b, sig });
+  }
+
+  // strokes that met at a point in the input and share a line must still meet: if their ends landed on different nodes,
+  // they are linked (Wien Hbf: tram 18 stopped 30 m short of the tracks it shares with the O)
+  if (roads) {
+    const meet = new Map();
+    for (const e of landed) { const k = e[0].map(v => Math.round(v)).join(); if (!meet.has(k)) meet.set(k, []); meet.get(k).push(e); }
+    for (const es of meet.values()) for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) {
+      const a = es[i][1], b = es[j][1]; if (!a || !b || a === b) continue;
+      const B = new Map(es[j][2].map(([g, ls]) => [g, new Set(ls)]));
+      const both = es[i][2].map(([g, ls]) => [g, ls.filter(l => B.get(g)?.has(l))]).filter(([, ls]) => ls.length);
+      if (both.length) connect(a, b, both);
+    }
   }
 
   // final node positions: centre of every track that ran alongside (each track counts once).
@@ -196,12 +213,13 @@ function collapseFamily(strokes, tol, centre = tol, tidy = true, smooth = false,
         }
       }
     }
+    // roads (buses, trams): the line keeps the shape of the busiest track or carriageway exactly. Averaging it with the
+    // others made it step sideways wherever one of them started or ended (Wien Hbf: buses in zigzag along the Gürtel)
+    if (roads) { for (const nd of nodes) nd.p = [nd.x, nd.y]; continue; }
     const raw = nodes.map((nd, k) => on[k] ? [nd.x + ox[k] / on[k], nd.y + oy[k] / on[k]] : [nd.x, nd.y]);
-    // light smoothing so the averaged line does not wobble. Roads (buses): only where tracks were merged, over ±1 node,
-    // so a single street keeps its corners exactly
-    const W = roads ? 1 : 3;
+    // light smoothing so the averaged line does not wobble
+    const W = 3;
     nodes.forEach((nd, k) => {
-      if (roads && !on[k]) { nd.p = raw[k]; return; }
       const a = Math.max(0, k - W), b = Math.min(raw.length - 1, k + W);
       const w = Math.min(k - a, b - k); // symmetric window, shrinking at the ends
       let x = 0, y = 0;
