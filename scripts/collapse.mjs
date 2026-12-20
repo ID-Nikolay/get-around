@@ -50,7 +50,7 @@ export function collapseTracks(groups, segments, cfg) {
     if (k !== 'f:road' && !cats.has('tram')) continue;
     mkdirSync('dump', { recursive: true });
     writeFileSync(`dump/${dumpNo}-${k.replace(/\W/g, '_')}.json.gz`, gzipSync(JSON.stringify({ k, cats: [...cats], groups, strokes: f.strokes.map(x => ({ ll: x.ll.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)]), s: x.s })) }))); }
-  dumpNo++;
+  dumpNo++; return [];
   // two passes: the second one cleans up tracks that only became parallel after the first merge
   const twice = (strokes, tol, centre, tidy, polish, roads) =>
     collapseFamily(collapseFamily(strokes, tol, centre, false, false, roads).map(x => ({ ll: x.ll, s: x.s })), tol, centre, tidy, polish, roads);
