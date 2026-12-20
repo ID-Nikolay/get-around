@@ -104,15 +104,20 @@ node(r.r)(${bbox})["name"];
 out qt;`;
 
 // GitHub stops a build after 6 hours and then everything is lost: once the downloads have taken DOWNLOAD_HOURS (default
-// 3.5), the rest comes from the last downloads, and regions that have none yet wait for the next build
-const STOP_DOWNLOADS = Date.now() + Number(process.env.DOWNLOAD_HOURS || 3.5) * 3600e3;
-async function overpass(name, q) {
+// 3.25; building takes up to 2 more), the rest comes from the last downloads, and regions that have none yet wait for the next build
+const STOP_DOWNLOADS = Date.now() + Number(process.env.DOWNLOAD_HOURS || 3.25) * 3600e3;
+const tried = new Set();   // asked for in this build already (prefetch): whatever is saved now is used
+async function overpass(name, q, maxRounds = 4) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
   // a download of exactly this query from the last REUSE_HOURS (default 24) is reused: a rebuild after a change to the
   // rules does not ask the busy servers again (the weekly scheduled run sets REUSE_HOURS=0 and downloads everything)
   const hash = crypto.createHash('sha1').update(q).digest('hex');
   const saved = path.join(RAW, `${name}.json`), savedHash = path.join(RAW, `${name}.sha1`);
   const reuseMs = Number(process.env.REUSE_HOURS ?? 24) * 3600e3;
+  if (tried.has(name)) {
+    if (!fs.existsSync(saved)) throw new Error('no download yet, left for the next build');
+    return JSON.parse(fs.readFileSync(saved, 'utf8'));
+  }
   if (reuseMs > 0 && fs.existsSync(saved) && fs.existsSync(savedHash) && fs.readFileSync(savedHash, 'utf8') === hash && Date.now() - fs.statSync(saved).mtimeMs < reuseMs) {
     console.log(`[${name}] using the download from ${fs.statSync(saved).mtime.toISOString()} (same query)`);
     return JSON.parse(fs.readFileSync(saved, 'utf8'));
@@ -126,7 +131,7 @@ async function overpass(name, q) {
   let lastErr;
   // with a saved copy to fall back on, give up on busy servers sooner (2 rounds instead of 4): failed downloads take most
   // of the build's time, and GitHub stops a build after 6 hours
-  const rounds = fs.existsSync(saved) ? 2 : 4;
+  const rounds = Math.min(maxRounds, fs.existsSync(saved) ? 2 : 4);
   for (let attempt = 0; attempt < rounds && Date.now() < STOP_DOWNLOADS; attempt++) {
     for (const url of OVERPASS_ENDPOINTS) {
       try {
@@ -1013,12 +1018,32 @@ function applyReroutes(cur, data) {
   return { json: { ...cur, elements: out }, report };
 }
 
+// All downloads, before anything is built. Regions without any data come first (asked up to 4 times, in turns, so that a
+// busy quarter of an hour does not cost a region its chance), then the others, oldest data first. In the order of the
+// list, new regions at its end never got their turn before the time was used up (20.12.2026: no buses for 14 regions).
+async function prefetch() {
+  const file = (n, x) => path.join(RAW, `${n}.${x}`), names = Object.keys(queries);
+  const age = n => { const h = crypto.createHash('sha1').update(queries[n]).digest('hex');
+    return fs.existsSync(file(n, 'sha1')) && fs.readFileSync(file(n, 'sha1'), 'utf8') === h ? fs.statSync(file(n, 'json')).mtimeMs : 0; };
+  const left = () => names.filter(n => !fs.existsSync(file(n, 'json')));
+  const old = names.filter(n => fs.existsSync(file(n, 'json'))).sort((a, b) => age(a) - age(b));
+  console.log(`no data yet: ${left().join(', ') || 'none'}`);
+  for (let turn = 0; turn < 4; turn++) for (const n of left()) {
+    if (Date.now() > STOP_DOWNLOADS) break;
+    try { await overpass(n, queries[n], 1); } catch (e) { console.warn(`[${n}] not downloaded in turn ${turn + 1}`); }
+  }
+  for (const n of old) { try { await overpass(n, queries[n]); } catch (e) { console.warn(`[${n}] ${e.message}`); } }
+  for (const n of names) tried.add(n);
+  console.log(`still without data: ${left().join(', ') || 'none'}`);
+}
+
 // ---------- main ----------
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', states: STATES.map(({ id, name, code }) => ({ id, name, code })), normalService: true, packs: [] };
 fs.mkdirSync(OUT, { recursive: true });
 
 // rail: one download per state, merged (routes crossing a state border come in twice: kept once)
 let railJson;
+if (!FROM) await prefetch();
 {
   const seen = new Set(), elements = []; let missing = [];
   const add = j => { for (const e of j.elements) { const k = e.type + '/' + e.id; if (!seen.has(k)) { seen.add(k); elements.push(e); } } };
