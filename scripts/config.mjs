@@ -51,6 +51,22 @@ export const STATES = [
   { code: 'HU-KE', id: 'hu-ke', name: 'Komárom-Esztergom', ownColours: true, anyLevel: true, bbox: [47.40, 17.75, 47.85, 18.85] },
   { code: 'SK-NI', id: 'sk-ni', name: 'Nitra', ownColours: true, bbox: [47.72, 17.70, 48.70, 18.90] },
   { code: 'SK-TC', id: 'sk-tc', name: 'Trenčín', ownColours: true, bbox: [48.55, 17.50, 49.35, 18.95] },
+  // #30 Expansion 2, second batch (20.12.2026): north-eastern Switzerland with Zürich; Vysočina, Zlín, Plzeň; Istria,
+  // Primorje-Gorski Kotar (Rijeka) and Karlovac
+  { code: 'CH-TG', id: 'ch-tg', name: 'Thurgau', ownColours: true },
+  { code: 'CH-SH', id: 'ch-sh', name: 'Schaffhausen', ownColours: true },
+  { code: 'CH-ZH', id: 'ch-zh', name: 'Zürich', ownColours: true },
+  { code: 'CH-AR', id: 'ch-ar', name: 'Appenzell Ausserrhoden', ownColours: true },
+  { code: 'CH-AI', id: 'ch-ai', name: 'Appenzell Innerrhoden', ownColours: true },
+  { code: 'CH-GL', id: 'ch-gl', name: 'Glarus', ownColours: true },
+  { code: 'CH-SZ', id: 'ch-sz', name: 'Schwyz', ownColours: true },
+  { code: 'CH-UR', id: 'ch-ur', name: 'Uri', ownColours: true },
+  { code: 'CZ-63', id: 'cz-63', name: 'Kraj Vysočina', ownColours: true, anyLevel: true, bbox: [48.85, 14.85, 49.95, 16.50] },
+  { code: 'CZ-72', id: 'cz-72', name: 'Zlínský kraj', ownColours: true, anyLevel: true, bbox: [48.80, 17.05, 49.60, 18.50] },
+  { code: 'CZ-32', id: 'cz-32', name: 'Plzeňský kraj', ownColours: true, anyLevel: true, bbox: [48.90, 12.35, 50.10, 13.90] },
+  { code: 'HR-18', id: 'hr-18', name: 'Istarska', ownColours: true, anyLevel: true, bbox: [44.70, 13.40, 45.55, 14.30] },
+  { code: 'HR-08', id: 'hr-08', name: 'Primorsko-goranska', ownColours: true, anyLevel: true, bbox: [44.35, 14.10, 45.70, 15.20] },
+  { code: 'HR-04', id: 'hr-04', name: 'Karlovačka', ownColours: true, anyLevel: true, bbox: [44.90, 15.00, 45.75, 16.00] },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
 export const areaOf = code => code.includes('-')
@@ -160,7 +176,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
@@ -198,6 +214,13 @@ export const CITY_BUS_OPERATORS = [
   [/hofer verkehrsbetriebe/i, 'Stadtbus Hof'],
   [/verkehrsbetriebsgesellschaft passau/i, 'Stadtbus Passau'],
   [/verkehrsbetriebe st\.? ?gallen|\bVBSG\b/i, 'VBSG St. Gallen'],
+  [/verkehrsbetriebe (der stadt )?zürich|\bVBZ\b/i, 'VBZ Zürich'],
+  [/verkehrsbetriebe schaffhausen|\bvbsh\b/i, 'vbsh Schaffhausen'],
+  [/plzeňské městské dopravní podniky|\bPMDP\b/i, 'PMDP Plzeň'],
+  [/dopravní podnik města jihlavy|\bDPMJ\b/i, 'DPMJ Jihlava'],
+  [/dopravní společnost zlín|\bDSZO\b/i, 'DSZO Zlín-Otrokovice'],
+  [/autotrolej/i, 'Autotrolej Rijeka'],
+  [/pulapromet/i, 'Pulapromet Pula'],
   [/chur ?bus|stadtbus chur/i, 'Stadtbus Chur'],
   [/liemobil/i, 'LIEmobil'],
 ];

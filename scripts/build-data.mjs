@@ -103,6 +103,9 @@ rel(${bbox})["type"="route"]["route"~"^(train|high_speed)$"]->.all;
 node(r.r)(${bbox})["name"];
 out qt;`;
 
+// GitHub stops a build after 6 hours and then everything is lost: once the downloads have taken DOWNLOAD_HOURS (default
+// 3.5), the rest comes from the last downloads, and regions that have none yet wait for the next build
+const STOP_DOWNLOADS = Date.now() + Number(process.env.DOWNLOAD_HOURS || 3.5) * 3600e3;
 async function overpass(name, q) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
   // a download of exactly this query from the last REUSE_HOURS (default 24) is reused: a rebuild after a change to the
@@ -114,11 +117,17 @@ async function overpass(name, q) {
     console.log(`[${name}] using the download from ${fs.statSync(saved).mtime.toISOString()} (same query)`);
     return JSON.parse(fs.readFileSync(saved, 'utf8'));
   }
+  if (Date.now() > STOP_DOWNLOADS) {
+    if (!fs.existsSync(saved)) throw new Error('download time used up, left for the next build');
+    console.warn(`::warning::[${name}] download time used up; using the last downloaded data from ${fs.statSync(saved).mtime.toISOString()}.`);
+    return JSON.parse(fs.readFileSync(saved, 'utf8'));
+  }
+  await sleep(30000);   // be polite to the public servers: a pause before every real download (none for reused ones)
   let lastErr;
   // with a saved copy to fall back on, give up on busy servers sooner (2 rounds instead of 4): failed downloads take most
   // of the build's time, and GitHub stops a build after 6 hours
   const rounds = fs.existsSync(saved) ? 2 : 4;
-  for (let attempt = 0; attempt < rounds; attempt++) {
+  for (let attempt = 0; attempt < rounds && Date.now() < STOP_DOWNLOADS; attempt++) {
     for (const url of OVERPASS_ENDPOINTS) {
       try {
         console.log(`[${name}] querying ${url} …`);
@@ -1015,7 +1024,6 @@ let railJson;
   const add = j => { for (const e of j.elements) { const k = e.type + '/' + e.id; if (!seen.has(k)) { seen.add(k); elements.push(e); } } };
   for (const [i, s] of STATES.entries()) {
     if (FROM && !fs.existsSync(path.join(FROM, `rail-${s.id}.json`))) { missing.push(s); continue; }
-    if (!FROM && i) await sleep(30000);
     try { const j = await overpass(`rail-${s.id}`, queries[`rail-${s.id}`]);
       if (s.ownColours) for (const e of j.elements) if (e.type === 'relation' && !seen.has('relation/' + e.id)) OWN_COLOURS.add(e.id);   // not already from an earlier state
       add(j); }
@@ -1032,31 +1040,26 @@ let railJson;
 }
 let restored = 0;
 if (!FROM || fs.existsSync(path.join(FROM, 'preClosure.json'))) {
-  if (!FROM) await sleep(45000);
   try { ({ json: railJson, restored } = restorePreClosure(railJson, await overpass('preClosure', queries.preClosure))); }
   catch (e) { console.warn(`::warning::Pre-closure Stammstrecke/CAT routes could not be downloaded (${e.message}); using current OSM data this time.`); }
 }
 manifest.planned = [];
 for (const [i, p] of PLANNED.entries()) {
   if (FROM && !fs.existsSync(path.join(FROM, `planned${i}.json`))) continue;
-  if (!FROM) await sleep(45000);
   try { const r = applyPlanned(railJson, await overpass(`planned${i}`, queries[`planned${i}`]), p); railJson = r.json; manifest.planned.push({ name: p.name, date: p.date, routes: r.routes, newStops: r.newStops }); }
   catch (e) { console.warn(`::warning::Planned project "${p.name}" could not be applied (${e.message}); using current OSM data this time.`); }
 }
 manifest.extensions = [];
 for (const [i, x] of EXTENSIONS.entries()) {
   if (FROM && !fs.existsSync(path.join(FROM, `extend${i}.json`))) continue;
-  if (!FROM) await sleep(45000);
   try { const r = applyExtension(railJson, await overpass(`extend${i}`, queries[`extend${i}`]), x); railJson = r.json; manifest.extensions.push({ name: x.name, km: r.km, stops: r.stops }); }
   catch (e) { console.warn(`::warning::Extension "${x.name}" could not be applied (${e.message}); drawn without it this time.`); }
 }
 if (REROUTES.length && (!FROM || fs.existsSync(path.join(FROM, 'reroute.json')))) {
-  if (!FROM) await sleep(30000);
   try { const r = applyReroutes(railJson, await overpass('reroute', queries.reroute)); railJson = r.json; manifest.reroutes = r.report; }
   catch (e) { console.warn(`::warning::Planned U-Bahn routes could not be applied (${e.message}); drawn as today this time.`); }
 }
 const rail = buildPack(railJson, () => true);
-if (!FROM) await sleep(30000);
 try { attachServices(rail, await overpass('services', queries.services)); }
 catch (e) { console.warn(`::warning::Trains from outside the regions could not be downloaded (${e.message}); stations list only the drawn ones this time.`); }
 const packs = [{ id: 'rail', label: 'Rail, U-Bahn & tram', ...rail }];
@@ -1064,7 +1067,6 @@ manifest.preClosure = { date: PRE_CLOSURE.date, restoredRoutes: restored };
 
 const seenBus = new Set();
 for (const s of BUS_UNITS) {
-  if (!FROM) await sleep(45000); // be polite to the public Overpass servers
   let j;
   try { j = await overpass(`bus-${s.id}`, queries[`bus-${s.id}`]); }
   catch (e) { console.warn(`::warning::Bus data for ${s.name} could not be downloaded (${e.message}); skipped this time, it will be added on the next successful run.`); continue; }

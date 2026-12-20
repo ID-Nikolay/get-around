@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: build-data
-  cancel-in-progress: true
+  cancel-in-progress: false   # a new build waits for the running one: its downloads are then reused
 
 jobs:
   build:
@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # a build that waited takes the newest state, with the data of the build before it
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
