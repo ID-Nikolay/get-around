@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20T08:27:44.387Z",
+ "generated": "2026-12-20T14:06:00.210Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -176,6 +176,76 @@
    "id": "sk-tc",
    "name": "Trenčín",
    "code": "SK-TC"
+  },
+  {
+   "id": "ch-tg",
+   "name": "Thurgau",
+   "code": "CH-TG"
+  },
+  {
+   "id": "ch-sh",
+   "name": "Schaffhausen",
+   "code": "CH-SH"
+  },
+  {
+   "id": "ch-zh",
+   "name": "Zürich",
+   "code": "CH-ZH"
+  },
+  {
+   "id": "ch-ar",
+   "name": "Appenzell Ausserrhoden",
+   "code": "CH-AR"
+  },
+  {
+   "id": "ch-ai",
+   "name": "Appenzell Innerrhoden",
+   "code": "CH-AI"
+  },
+  {
+   "id": "ch-gl",
+   "name": "Glarus",
+   "code": "CH-GL"
+  },
+  {
+   "id": "ch-sz",
+   "name": "Schwyz",
+   "code": "CH-SZ"
+  },
+  {
+   "id": "ch-ur",
+   "name": "Uri",
+   "code": "CH-UR"
+  },
+  {
+   "id": "cz-63",
+   "name": "Kraj Vysočina",
+   "code": "CZ-63"
+  },
+  {
+   "id": "cz-72",
+   "name": "Zlínský kraj",
+   "code": "CZ-72"
+  },
+  {
+   "id": "cz-32",
+   "name": "Plzeňský kraj",
+   "code": "CZ-32"
+  },
+  {
+   "id": "hr-18",
+   "name": "Istarska",
+   "code": "HR-18"
+  },
+  {
+   "id": "hr-08",
+   "name": "Primorsko-goranska",
+   "code": "HR-08"
+  },
+  {
+   "id": "hr-04",
+   "name": "Karlovačka",
+   "code": "HR-04"
   }
  ],
  "normalService": true,
@@ -184,17 +254,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1644853,
-   "routes": 2413,
+   "bytes": 1730269,
+   "routes": 2520,
    "skippedReplacement": 29,
-   "segments": 4665,
-   "stations": 7825
+   "segments": 4828,
+   "stations": 8259
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 709866,
+   "bytes": 712116,
    "routes": 1057,
    "skippedReplacement": 10,
    "segments": 3918,
@@ -204,7 +274,7 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1717978,
+   "bytes": 1718845,
    "routes": 4813,
    "skippedReplacement": 7,
    "segments": 8448,
@@ -214,7 +284,7 @@
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 240866,
+   "bytes": 240900,
    "routes": 475,
    "skippedReplacement": 0,
    "segments": 1195,
@@ -374,7 +444,7 @@
    "id": "bus-bw-fr",
    "label": "Bus — Freiburg",
    "file": "bus-bw-fr.json",
-   "bytes": 986596,
+   "bytes": 986608,
    "routes": 2063,
    "skippedReplacement": 7,
    "segments": 6093,
@@ -394,7 +464,7 @@
    "id": "bus-ch-sg",
    "label": "Bus — St. Gallen",
    "file": "bus-ch-sg.json",
-   "bytes": 260213,
+   "bytes": 260021,
    "routes": 497,
    "skippedReplacement": 0,
    "segments": 1119,
@@ -504,7 +574,7 @@
    "id": "bus-it-fvg",
    "label": "Bus — Friuli-Venezia Giulia",
    "file": "bus-it-fvg.json",
-   "bytes": 464288,
+   "bytes": 466344,
    "routes": 628,
    "skippedReplacement": 0,
    "segments": 2704,
@@ -638,7 +708,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 10883,
+ "lines": 10916,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
