@@ -21,6 +21,8 @@ const PARALLEL = 0.8;    // |cos| between directions to count as running alongsi
 
 import { cleanupNetwork, cleanupRoads } from './cleanup.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+let dumpNo = 0;
 const lenM = ll => { let d = 0; for (let i = 1; i < ll.length; i++) d += Math.hypot((ll[i][0] - ll[i - 1][0]) * 111320, (ll[i][1] - ll[i - 1][1]) * 111320 * Math.cos(ll[i][0] * Math.PI / 180)); return d; };
 export function collapseTracks(groups, segments, cfg) {
   const out = [];
@@ -44,6 +46,11 @@ export function collapseTracks(groups, segments, cfg) {
     if (rest.length) out.push({ ll: seg.ll, s: rest });
     for (const [k, s] of byFam) fams.get(k).strokes.push({ ll: seg.ll, s });
   }
+  for (const [k, f] of fams) { const cats = new Set(f.strokes.flatMap(x => x.s.map(([g]) => groups[g].c)));
+    if (k !== 'f:road' && !cats.has('tram')) continue;
+    mkdirSync('dump', { recursive: true });
+    writeFileSync(`dump/${dumpNo}-${k.replace(/\W/g, '_')}.json.gz`, gzipSync(JSON.stringify({ k, cats: [...cats], groups, strokes: f.strokes.map(x => ({ ll: x.ll.map(p => [+p[0].toFixed(7), +p[1].toFixed(7)]), s: x.s })) }))); }
+  dumpNo++;
   // two passes: the second one cleans up tracks that only became parallel after the first merge
   const twice = (strokes, tol, centre, tidy, polish, roads) =>
     collapseFamily(collapseFamily(strokes, tol, centre, false, false, roads).map(x => ({ ll: x.ll, s: x.s })), tol, centre, tidy, polish, roads);

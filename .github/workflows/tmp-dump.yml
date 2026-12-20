@@ -1,0 +1,18 @@
+name: Temporary stroke dump
+on: { push: { branches: [tmp-debug-strokes] } }
+permissions: { contents: write }
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/cache/restore@v4
+        with: { path: .cache, key: 'overpass-none', restore-keys: overpass- }
+      - run: ls -la .cache | head -80; time node --max-old-space-size=12000 scripts/build-data.mjs --from .cache
+      - run: |
+          du -sh dump; ls -la dump; cp data/lines.json dump/
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dump; git commit -qm "stroke dump"; git push
