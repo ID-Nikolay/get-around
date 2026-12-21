@@ -1033,6 +1033,12 @@ async function prefetch() {
     try { await overpass(n, queries[n], 1); } catch (e) { console.warn(`[${n}] not downloaded in turn ${turn + 1}`); }
   }
   for (const n of old) { try { await overpass(n, queries[n]); } catch (e) { console.warn(`[${n}] ${e.message}`); } }
+  // time left over: the regions still without data are asked again, every 5 minutes (the servers turn big requests away
+  // while they are busy, and are often free again a little later)
+  while (left().length && Date.now() + 15 * 60e3 < STOP_DOWNLOADS) {
+    await sleep(5 * 60e3);
+    for (const n of left()) { if (Date.now() > STOP_DOWNLOADS) break; try { await overpass(n, queries[n], 1); } catch (e) { console.warn(`[${n}] not downloaded`); } }
+  }
   for (const n of names) tried.add(n);
   console.log(`still without data: ${left().join(', ') || 'none'}`);
 }
