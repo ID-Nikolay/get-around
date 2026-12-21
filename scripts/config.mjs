@@ -125,6 +125,10 @@ export const UBAHN_COLOURS = {
   U1: '#e3000f', U2: '#a762a4', U3: '#ee7d00', U4: '#319f49', U5: '#2a9d9e', U6: '#a4693a',
 };
 
+// the bus region being built (set by build-data.mjs): Vienna-style line numbers (13A) are Wiener Linien only in Vienna and
+// Lower Austria, not in Nagykanizsa (10A)
+export const BUILD = { unit: '' };
+
 // Local transport systems: every bus and tram line of one system is drawn in the system's colour, like the Wiener Linien,
 // instead of each line's own colour from OpenStreetMap. A line's system is found in this order:
 //   1. a town system named in the line's name — "Stadtbus Mödling Linie 1: …", "Citybus Baden C: …" → "Stadtbus Mödling", "Citybus Baden"
@@ -145,7 +149,7 @@ export function endsTown(t) {
 }
 export const SYSTEMS = [
   { name: 'Wiener Linien',      cat: 'tram', colour: '#c00808', match: t => /wiener linien/i.test(op(t)) },
-  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(|wien)$/i.test(endsTown(t)) && /^(|VOR|Wiener Linien)$/i.test((t.network || '').trim()) && !/verkehrsverbund|\bRVV\b|regensburg/i.test(op(t))) || /^Nachtbus\b/i.test(t.name || '') },
+  { name: 'Wiener Linien',      cat: 'bus',  colour: '#0a295d', match: (t, ref) => /wiener linien/i.test(op(t)) || (/^\d{1,3}[AB]$/.test(ref) && /^(wien|noe|)$/.test(BUILD.unit) && /^(|wien)$/i.test(endsTown(t)) && /^(|VOR|Wiener Linien)$/i.test((t.network || '').trim()) && !/verkehrsverbund|\bRVV\b|regensburg/i.test(op(t))) || /^Nachtbus\b/i.test(t.name || '') },
   { name: 'Fernbus',            cat: 'coach',  colour: '#5b8f22', match: (t, ref) => /flixbus|regiojet|student agency|air ?liner|airport shuttle|vienna airport lines|slovak lines|blaguss|eurolines|arriva express|bus ?express/i.test(`${t.name || ''} ${op(t)}`) || /^VAB\s?[123]$/i.test(ref) || /^\d{5,}$/.test(ref) },   // 5+ digit numbers: international coach services
   { name: 'Linz AG Linien',     cat: 'tram', colour: '#c8102e', match: t => /linz ag|linz linien/i.test(op(t)) },
   { name: 'Linz AG Linien',     cat: 'bus',  colour: '#7a1f5c', match: t => /linz ag|linz linien/i.test(op(t)) },   // buses and trolleybuses
@@ -176,7 +180,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(CH-[A-Z]{2}|Libero|Veřejná doprava Vysočiny|ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(local|regional|A-Welle|CH-[A-Z]{2}|Libero|Veřejná doprava Vysočiny|ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).

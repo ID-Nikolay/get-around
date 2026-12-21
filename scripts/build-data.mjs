@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { STATES, areaOf as areaFor, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOUR, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
+import { STATES, BUILD, areaOf as areaFor, BBOX, OVERPASS_ENDPOINTS, CATEGORIES, HIGH_SPEED, SBAHN_COLOUR, SBAHN_COLOURS, DROP_TRACKS, UBAHN_COLOURS, NORMAL_SERVICE, PRE_CLOSURE, PLANNED, EXTENSIONS, REROUTES, REROUTE_BBOX, COLLAPSE, SYSTEMS, endsTown, SYSTEM_ALIASES, REGIONAL_NETWORKS, CITY_BUS_OPERATORS, CITY_OPERATOR, TOWN_SYSTEM, REGIONAL_COLOURS, SYSTEM_PALETTE, STATION_ALIASES, STATION_NAMES, STATION_POS } from './config.mjs';
 import { collapseTracks } from './collapse.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -81,6 +81,7 @@ out;`;
 const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, area: `area["boundary"="administrative"]["admin_level"="5"]["name"~"^(Regierungsbezirk )?${p.name}$"]->.a;` }))
   : [{ id: s.id, name: s.name, own: !!s.ownColours, bbox: s.bbox, area: areaOf([s.code]) }]);
 for (const s of BUS_UNITS) {
+  BUILD.unit = s.id;
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${s.area}
 rel(area.a)["type"="route"]["route"~"^(bus|trolleybus)$"]->.r;
@@ -250,6 +251,8 @@ function townOf(t) {
   const town = rawTown(t); if (!town) return '';
   const t2 = [...TOWNS].filter(c => town === c || town.startsWith(c + ' ')).sort((a, b) => a.length - b.length)[0] || town;
   // a cut-off name ("Hall in", "St.", "Bayerisch") or a stop word ("Bahnhof IN") is not a town
+  // a street or a place, not a town ("Kalmár utca" in Nagykanizsa, "U Prazdroje" in Plzeň)
+  if (t2.length < 3 || new RegExp(`${t2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (utca|út|útja|tér|tere|körút|sor|ulice|třída|náměstí|nám\\.|nábřeží|cesta|ulica|trg)\\b`, 'i').test(t.name || '')) return '';
   if (/^(bahnhof|hbf|hauptbahnhof)\b/i.test(t2) || /\s(in|an|am|im|bei|ob|St\.?|Sankt|Bad|Bayerisch)$|^(St\.?|Sankt|Bad|Bayerisch)$/i.test(t2)) return '';
   return t2.replace(/\s+(Bahnhof|Bf|Hbf|Hauptbahnhof)$/i, '');
 }
