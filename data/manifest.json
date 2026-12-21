@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20T14:06:00.210Z",
+ "generated": "2026-12-20T19:38:38.253Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -254,17 +254,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 1730269,
-   "routes": 2520,
+   "bytes": 1745745,
+   "routes": 2533,
    "skippedReplacement": 29,
-   "segments": 4828,
-   "stations": 8259
+   "segments": 4849,
+   "stations": 8331
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 712116,
+   "bytes": 712418,
    "routes": 1057,
    "skippedReplacement": 10,
    "segments": 3918,
@@ -274,21 +274,21 @@
    "id": "bus-noe",
    "label": "Bus — Niederösterreich",
    "file": "bus-noe.json",
-   "bytes": 1718845,
-   "routes": 4813,
+   "bytes": 1720197,
+   "routes": 4810,
    "skippedReplacement": 7,
-   "segments": 8448,
-   "stations": 7843
+   "segments": 8479,
+   "stations": 7842
   },
   {
    "id": "bus-bgld",
    "label": "Bus — Burgenland",
    "file": "bus-bgld.json",
-   "bytes": 240900,
-   "routes": 475,
+   "bytes": 235310,
+   "routes": 471,
    "skippedReplacement": 0,
-   "segments": 1195,
-   "stations": 1102
+   "segments": 1149,
+   "stations": 1091
   },
   {
    "id": "bus-ooe",
@@ -304,11 +304,11 @@
    "id": "bus-stmk",
    "label": "Bus — Steiermark",
    "file": "bus-stmk.json",
-   "bytes": 1095980,
-   "routes": 1736,
+   "bytes": 1094378,
+   "routes": 1735,
    "skippedReplacement": 0,
-   "segments": 4616,
-   "stations": 5539
+   "segments": 4600,
+   "stations": 5538
   },
   {
    "id": "bus-ktn",
@@ -374,17 +374,17 @@
    "id": "bus-by-opf",
    "label": "Bus — Oberpfalz",
    "file": "bus-by-opf.json",
-   "bytes": 543523,
-   "routes": 975,
+   "bytes": 546059,
+   "routes": 976,
    "skippedReplacement": 2,
-   "segments": 2745,
+   "segments": 2759,
    "stations": 2723
   },
   {
    "id": "bus-by-ofr",
    "label": "Bus — Oberfranken",
    "file": "bus-by-ofr.json",
-   "bytes": 495313,
+   "bytes": 495303,
    "routes": 1096,
    "skippedReplacement": 3,
    "segments": 3190,
@@ -504,7 +504,7 @@
    "id": "bus-sk-ta",
    "label": "Bus — Trnava",
    "file": "bus-sk-ta.json",
-   "bytes": 52467,
+   "bytes": 52470,
    "routes": 180,
    "skippedReplacement": 1,
    "segments": 368,
@@ -514,11 +514,11 @@
    "id": "bus-cz-64",
    "label": "Bus — Jihomoravský kraj",
    "file": "bus-cz-64.json",
-   "bytes": 411849,
-   "routes": 642,
+   "bytes": 404767,
+   "routes": 637,
    "skippedReplacement": 0,
-   "segments": 3198,
-   "stations": 1005
+   "segments": 3113,
+   "stations": 994
   },
   {
    "id": "bus-cz-31",
@@ -534,10 +534,10 @@
    "id": "bus-hu-gs",
    "label": "Bus — Győr-Moson-Sopron",
    "file": "bus-hu-gs.json",
-   "bytes": 109666,
+   "bytes": 109359,
    "routes": 250,
    "skippedReplacement": 0,
-   "segments": 598,
+   "segments": 593,
    "stations": 462
   },
   {
@@ -564,31 +564,31 @@
    "id": "bus-it-bl",
    "label": "Bus — Belluno",
    "file": "bus-it-bl.json",
-   "bytes": 203949,
+   "bytes": 203807,
    "routes": 201,
    "skippedReplacement": 0,
-   "segments": 809,
+   "segments": 806,
    "stations": 1114
   },
   {
    "id": "bus-it-fvg",
    "label": "Bus — Friuli-Venezia Giulia",
    "file": "bus-it-fvg.json",
-   "bytes": 466344,
-   "routes": 628,
+   "bytes": 454227,
+   "routes": 627,
    "skippedReplacement": 0,
-   "segments": 2704,
-   "stations": 2066
+   "segments": 2658,
+   "stations": 2011
   },
   {
    "id": "bus-si",
    "label": "Bus — Slovenija",
    "file": "bus-si.json",
-   "bytes": 364629,
-   "routes": 393,
+   "bytes": 358551,
+   "routes": 391,
    "skippedReplacement": 1,
-   "segments": 2025,
-   "stations": 1346
+   "segments": 1988,
+   "stations": 1345
   },
   {
    "id": "bus-it-tn",
@@ -609,6 +609,16 @@
    "skippedReplacement": 0,
    "segments": 942,
    "stations": 1189
+  },
+  {
+   "id": "bus-hr-01",
+   "label": "Bus — Zagrebačka županija",
+   "file": "bus-hr-01.json",
+   "bytes": 39850,
+   "routes": 53,
+   "skippedReplacement": 0,
+   "segments": 149,
+   "stations": 213
   },
   {
    "id": "bus-hr-02",
@@ -654,10 +664,10 @@
    "id": "bus-hu-ke",
    "label": "Bus — Komárom-Esztergom",
    "file": "bus-hu-ke.json",
-   "bytes": 136669,
+   "bytes": 136868,
    "routes": 521,
    "skippedReplacement": 0,
-   "segments": 501,
+   "segments": 502,
    "stations": 542
   },
   {
@@ -679,6 +689,96 @@
    "skippedReplacement": 0,
    "segments": 319,
    "stations": 232
+  },
+  {
+   "id": "bus-ch-sh",
+   "label": "Bus — Schaffhausen",
+   "file": "bus-ch-sh.json",
+   "bytes": 46614,
+   "routes": 88,
+   "skippedReplacement": 0,
+   "segments": 228,
+   "stations": 268
+  },
+  {
+   "id": "bus-ch-ar",
+   "label": "Bus — Appenzell Ausserrhoden",
+   "file": "bus-ch-ar.json",
+   "bytes": 24602,
+   "routes": 42,
+   "skippedReplacement": 0,
+   "segments": 76,
+   "stations": 179
+  },
+  {
+   "id": "bus-ch-ai",
+   "label": "Bus — Appenzell Innerrhoden",
+   "file": "bus-ch-ai.json",
+   "bytes": 2869,
+   "routes": 6,
+   "skippedReplacement": 0,
+   "segments": 14,
+   "stations": 21
+  },
+  {
+   "id": "bus-ch-gl",
+   "label": "Bus — Glarus",
+   "file": "bus-ch-gl.json",
+   "bytes": 23126,
+   "routes": 36,
+   "skippedReplacement": 0,
+   "segments": 66,
+   "stations": 147
+  },
+  {
+   "id": "bus-ch-sz",
+   "label": "Bus — Schwyz",
+   "file": "bus-ch-sz.json",
+   "bytes": 75438,
+   "routes": 135,
+   "skippedReplacement": 0,
+   "segments": 283,
+   "stations": 558
+  },
+  {
+   "id": "bus-ch-ur",
+   "label": "Bus — Uri",
+   "file": "bus-ch-ur.json",
+   "bytes": 74024,
+   "routes": 77,
+   "skippedReplacement": 0,
+   "segments": 348,
+   "stations": 226
+  },
+  {
+   "id": "bus-cz-63",
+   "label": "Bus — Kraj Vysočina",
+   "file": "bus-cz-63.json",
+   "bytes": 36187,
+   "routes": 52,
+   "skippedReplacement": 0,
+   "segments": 216,
+   "stations": 176
+  },
+  {
+   "id": "bus-hr-08",
+   "label": "Bus — Primorsko-goranska",
+   "file": "bus-hr-08.json",
+   "bytes": 105888,
+   "routes": 123,
+   "skippedReplacement": 0,
+   "segments": 412,
+   "stations": 652
+  },
+  {
+   "id": "bus-hr-04",
+   "label": "Bus — Karlovačka",
+   "file": "bus-hr-04.json",
+   "bytes": 2984,
+   "routes": 4,
+   "skippedReplacement": 0,
+   "segments": 6,
+   "stations": 11
   }
  ],
  "planned": [
@@ -708,7 +808,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 10916,
+ "lines": 11143,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
