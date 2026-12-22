@@ -12,6 +12,15 @@ const OUT = path.join(ROOT, 'data', 'ski');
 const RAW = path.join(ROOT, '.cache-ski');
 const FROM = process.argv.includes('--from') ? process.argv[process.argv.indexOf('--from') + 1] : null;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// GitHub stops this build after 4 hours and then nothing is saved (22.12.2026: no ski data for 25 new regions). After
+// DOWNLOAD_HOURS nothing more is downloaded: the other states keep their last data, or wait for the next run
+const STOP_DOWNLOADS = Date.now() + Number(process.env.DOWNLOAD_HOURS || 3) * 3600e3;
+const timeUp = () => !FROM && Date.now() > STOP_DOWNLOADS;
+// a download younger than this is reused, so a run after a failed one only asks for what is missing. The weekly run finds
+// 7-day-old downloads and fetches them again
+const REUSE_MS = 6 * 864e5;
+const fresh = name => { const f = path.join(RAW, `${name}.json`);
+  return !FROM && process.env.FRESH !== '1' && fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < REUSE_MS ? f : null; };
 
 // lift types (aerialway=*) and slope difficulties (piste:difficulty=*) that are drawn
 const LIFTS = ['cable_car', 'gondola', 'mixed_lift', 'chair_lift', 'drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet', 'funicular'];
@@ -36,11 +45,15 @@ const PARTS = {
 };
 // only some states: ONLY=stmk,ktn (the others keep their last files)
 const ONLY = (process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean);
-async function download(s) {
-  if (!PARTS[s.id]) return overpass(`ski-${s.id}`, query(s));
+async function download(s, last) {
+  if (!PARTS[s.id]) {
+    const f = fresh(`ski-${s.id}`);
+    if (f) { console.log(`[ski-${s.id}] using the download from ${fs.statSync(f).mtime.toISOString().slice(0, 10)}`); return JSON.parse(fs.readFileSync(f, 'utf8')); }
+    return overpass(`ski-${s.id}`, query(s), false, 1, !last);
+  }
   const seen = new Set(), elements = [];
   for (const [k, bb] of PARTS[s.id].entries()) {
-    if (k && !FROM) await sleep(20000);
+    if (k && !FROM && !timeUp() && !fresh(`ski-${s.id}-${k + 1}`)) await sleep(20000);
     let got;
     try { got = await part(s, `ski-${s.id}-${k + 1}`, bb, 0); }
     catch (e) { console.warn(`::warning::[ski-${s.id}-${k + 1}] could not be downloaded (${e.message.slice(0, 60)}); ${s.name} is built without this box`); continue; }   // the rest of the state is still shown
@@ -52,16 +65,17 @@ async function download(s) {
 // one box of a state. A box that keeps timing out (Steiermark around Eisenerz/Hochschwab) is split into four smaller
 // boxes, and those again if needed (up to 2 times), instead of skipping the whole state.
 async function part(s, name, bb, depth) {
-  // a box downloaded in the last 7 days is reused (saves asking the busy servers again for what we already have)
+  // a box downloaded in the last 6 days is reused (saves asking the busy servers again for what we already have)
   const saved = path.join(RAW, `${name}.json`);
-  if (!FROM && fs.existsSync(saved) && Date.now() - fs.statSync(saved).mtimeMs < 7 * 864e5 && process.env.FRESH !== '1') {
+  if (!FROM && fs.existsSync(saved) && Date.now() - fs.statSync(saved).mtimeMs < REUSE_MS && process.env.FRESH !== '1') {
     console.log(`[${name}] using the download from ${new Date(fs.statSync(saved).mtimeMs).toISOString().slice(0, 10)}`);
     return JSON.parse(fs.readFileSync(saved, 'utf8'));
   }
   if (FROM && fs.existsSync(path.join(FROM, `${name}.json`))) return overpass(name, query(s, bb, depth > 0), true);
   try { return await overpass(name, query(s, bb, depth > 0), true, depth < 2 ? 1 : 3, depth < 2); }
   catch (e) {
-    if (depth >= 2) throw e;
+    if (timeUp() && fs.existsSync(saved)) return JSON.parse(fs.readFileSync(saved, 'utf8'));
+    if (depth >= 2 || timeUp()) throw e;
     console.warn(`[${name}] failed (${e.message.slice(0, 60)}); splitting it into 4 smaller boxes`);
     const [a0, o0, a1, o1] = bb, am = +((a0 + a1) / 2).toFixed(3), om = +((o0 + o1) / 2).toFixed(3);
     const out = [];
@@ -82,9 +96,11 @@ async function part(s, name, bb, depth) {
 // rounds: how often all servers are tried; noCache: fail instead of falling back to an old download (the box is split then)
 async function overpass(name, q, part = false, rounds = 3, noCache = false) {
   if (FROM) return JSON.parse(fs.readFileSync(path.join(FROM, `${name}.json`), 'utf8'));
-  let lastErr;
-  for (let attempt = 0; attempt < rounds; attempt++) {
+  let lastErr = new Error('download time used up, left for the next run');
+  const empty = new Set();   // servers that answered properly, but with nothing
+  for (let attempt = 0; attempt < rounds && !timeUp(); attempt++) {
     for (const url of OVERPASS_ENDPOINTS) {
+      if (timeUp()) break;
       try {
         console.log(`[${name}] querying ${url} …`);
         const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'get-around-map/1.0 ski (GitHub Actions)' }, body: 'data=' + encodeURIComponent(q) });
@@ -92,7 +108,9 @@ async function overpass(name, q, part = false, rounds = 3, noCache = false) {
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120)}`);
         const json = JSON.parse(txt);
         if (json.remark && /error|timeout|timed out/i.test(json.remark)) throw new Error(json.remark);
-        if (!json.elements?.length && !part && !/^ski-wien$/.test(name)) throw new Error('empty result');   // every state but Vienna has ski areas
+        // one empty answer can be a server fault (Tirol came back empty once); two servers saying the same means that the
+        // region has no lifts or slopes (Prague, the Hungarian plain)
+        if (!json.elements?.length && !part) { empty.add(url); if (empty.size < 2) throw new Error('empty result'); }
         fs.mkdirSync(RAW, { recursive: true }); fs.writeFileSync(path.join(RAW, `${name}.json`), txt);
         console.log(`[${name}] ${(txt.length / 1e6).toFixed(1)} MB, ${json.elements.length} elements`);
         return json;
@@ -126,17 +144,30 @@ function encode(pts) {
 fs.mkdirSync(OUT, { recursive: true });
 const manifest = { generated: new Date().toISOString(), source: 'OpenStreetMap contributors (ODbL), via Overpass API', packs: [] };
 let first = true;
-for (const s of STATES) {
+// a state that is not downloaded this time keeps its last file
+function keepLast(s) { const m = path.join(OUT, `${s.id}.meta.json`); if (fs.existsSync(path.join(OUT, `${s.id}.json`)) && fs.existsSync(m)) manifest.packs.push(JSON.parse(fs.readFileSync(m, 'utf8'))); }
+// states without a file first, so that new regions at the end of the list get their turn before the time is used up
+const has = s => fs.existsSync(path.join(OUT, `${s.id}.meta.json`));
+// (each is asked once in turn; the ones that failed get two more turns at the end, so one busy region does not use up the time)
+const queue = [...STATES].sort((a, b) => has(a) - has(b)), turns = new Map();
+for (let i = 0; i < queue.length; i++) {
+  const s = queue[i], turn = (turns.get(s.id) || 0) + 1; turns.set(s.id, turn);
   if (ONLY.length && !ONLY.includes(s.id)) {   // keep the last file of this state
-    const m = path.join(OUT, `${s.id}.meta.json`); if (fs.existsSync(m)) manifest.packs.push(JSON.parse(fs.readFileSync(m, 'utf8'))); continue;
+    keepLast(s); continue;
   }
   if (FROM && !fs.existsSync(path.join(FROM, `ski-${s.id}.json`)) && !PARTS[s.id]) continue;
-  if (!FROM && !first) await sleep(30000);
+  if (!FROM && !first && !timeUp() && !fresh(`ski-${s.id}`) && !PARTS[s.id]) await sleep(30000);
   first = false;
   let j;
-  try { j = await download(s); }
-  catch (e) { console.warn(`::warning::Ski data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}); skipped.`); 
-    const old = path.join(OUT, `${s.id}.json`); if (fs.existsSync(old)) manifest.packs.push(JSON.parse(fs.readFileSync(path.join(OUT, `${s.id}.meta.json`), 'utf8'))); continue; }
+  try { j = await download(s, turn === 3 || timeUp()); }
+  catch (e) {
+    if (turn < 3 && !FROM) { queue.push(s); continue; }
+    console.warn(`::warning::Ski data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}); skipped.`);  keepLast(s); continue; }
+  if (!j.elements.length) {   // no lifts or slopes here: noted in the meta file, not listed for the map; data we already have is kept
+    if (fs.existsSync(path.join(OUT, `${s.id}.json`))) { console.warn(`::warning::${s.name} came back without lifts or slopes; keeping the last data.`); keepLast(s); }
+    else { fs.writeFileSync(path.join(OUT, `${s.id}.meta.json`), JSON.stringify({ id: s.id, name: s.name, lifts: 0, slopes: 0 })); console.log(`${s.name}: no lifts or slopes`); }
+    continue;
+  }
   const lifts = [], slopes = [];
   let bb = [90, 180, -90, -180];
   for (const w of j.elements) {
@@ -161,4 +192,6 @@ for (const s of STATES) {
   manifest.packs.push(meta);
   console.log(`${s.name}: ${lifts.length} lifts, ${slopes.length} slopes, ${(fs.statSync(path.join(OUT, `${s.id}.json`)).size / 1e6).toFixed(2)} MB`);
 }
+const order = new Map(STATES.map((s, i) => [s.id, i]));
+manifest.packs.sort((a, b) => order.get(a.id) - order.get(b.id));
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 1));

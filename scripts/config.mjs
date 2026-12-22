@@ -67,6 +67,18 @@ export const STATES = [
   { code: 'HR-18', id: 'hr-18', name: 'Istarska', ownColours: true, anyLevel: true, bbox: [44.70, 13.40, 45.55, 14.30] },
   { code: 'HR-08', id: 'hr-08', name: 'Primorsko-goranska', ownColours: true, anyLevel: true, bbox: [44.35, 14.10, 45.70, 15.20] },
   { code: 'HR-04', id: 'hr-04', name: 'Karlovačka', ownColours: true, anyLevel: true, bbox: [44.90, 15.00, 45.75, 16.00] },
+  // #30 Expansion 2, third batch (23.12.2026): the rest of its Swiss and Czech regions — both Basels, Aargau, Ticino;
+  // Prague with Central Bohemia, Karlovy Vary, Pardubice, Olomouc. Own boxes where a region reaches past the main one
+  // (Basel's trams into Alsace, Ticino to the south, Central Bohemia to the north, Olomouc to the east)
+  { code: 'CH-BS', id: 'ch-bs', name: 'Basel-Stadt', ownColours: true, bbox: [47.35, 7.25, 47.80, 8.00] },
+  { code: 'CH-BL', id: 'ch-bl', name: 'Basel-Landschaft', ownColours: true, bbox: [47.30, 7.25, 47.70, 8.05] },
+  { code: 'CH-AG', id: 'ch-ag', name: 'Aargau', ownColours: true },
+  { code: 'CH-TI', id: 'ch-ti', name: 'Ticino', ownColours: true, bbox: [45.75, 8.35, 46.70, 9.25] },
+  { code: 'CZ-10', id: 'cz-10', name: 'Praha', ownColours: true, anyLevel: true, bbox: [49.90, 14.15, 50.25, 14.80] },
+  { code: 'CZ-20', id: 'cz-20', name: 'Středočeský kraj', ownColours: true, anyLevel: true, bbox: [49.45, 13.30, 50.70, 15.65] },
+  { code: 'CZ-41', id: 'cz-41', name: 'Karlovarský kraj', ownColours: true, anyLevel: true, bbox: [49.85, 12.00, 50.50, 13.40] },
+  { code: 'CZ-53', id: 'cz-53', name: 'Pardubický kraj', ownColours: true, anyLevel: true, bbox: [49.50, 15.25, 50.25, 16.95] },
+  { code: 'CZ-71', id: 'cz-71', name: 'Olomoucký kraj', ownColours: true, anyLevel: true, bbox: [49.20, 16.60, 50.50, 18.00] },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
 export const areaOf = code => code.includes('-')
@@ -180,7 +192,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(local|regional|A-Welle|CH-[A-Z]{2}|Libero|Veřejná doprava Vysočiny|ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(local|regional|A-Welle|TNW|Tarifverbund Nordwestschweiz|Arcobaleno|Comunità tariffale Arcobaleno|PID|IDSOK|IDOK|CH-[A-Z]{2}|Libero|Veřejná doprava Vysočiny|ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
@@ -224,6 +236,16 @@ export const CITY_BUS_OPERATORS = [
   [/dopravní podnik města jihlavy|\bDPMJ\b/i, 'DPMJ Jihlava'],
   [/dopravní společnost zlín|\bDSZO\b/i, 'DSZO Zlín-Otrokovice'],
   [/autotrolej/i, 'Autotrolej Rijeka'],
+  [/basler verkehrs-?betriebe|\bBVB\b/i, 'BVB Basel'],
+  [/baselland transport|\bBLT\b/i, 'BLT Baselland'],
+  [/regionale verkehrsbetriebe baden|\bRVBW\b/i, 'RVBW Baden-Wettingen'],
+  [/busbetrieb aarau|\bBBA\b/i, 'BBA Aarau'],
+  [/trasporti pubblici luganesi/i, 'TPL Lugano'],
+  [/autolinea mendrisiense|\bAMSA\b/i, 'AMSA Chiasso'],
+  [/dopravní podnik (hl\. ?m\.|hlavního města) prahy|\bDPP\b/i, 'DPP Praha'],
+  [/dopravní podnik města pardubic|\bDPMP\b/i, 'DPMP Pardubice'],
+  [/dopravní podnik města olomouce|\bDPMO\b/i, 'DPMO Olomouc'],
+  [/dopravní podnik karlovy vary|\bDPKV\b/i, 'DPKV Karlovy Vary'],
   [/pulapromet/i, 'Pulapromet Pula'],
   [/chur ?bus|stadtbus chur/i, 'Stadtbus Chur'],
   [/liemobil/i, 'LIEmobil'],
@@ -246,7 +268,7 @@ export const SYSTEM_PALETTE = ['#7b3f98', '#00897b', '#e07b00', '#c2185b', '#6d8
 // rail-replacement buses, so the map shows the network as if no construction were happening.
 export const NORMAL_SERVICE = {
   skipRefs: ['VAB 4', 'VAB4', 'VAB 5', 'VAB5', 'SV900', 'SV905', 'SEV'],
-  skipNamePattern: /(schienenersatz|ersatzverkehr|\bSEV\b|replacement|stammstreckensperre|shuttle.*stammstrecke)/i,
+  skipNamePattern: /(schienenersatz|ersatzverkehr|\bSEV\b|replacement|náhradní (autobusov|doprav)|stammstreckensperre|shuttle.*stammstrecke)/i,
 };
 
 // Routes through the S-Bahn Stammstrecke (Floridsdorf – Praterstern – Wien Mitte – Rennweg –
