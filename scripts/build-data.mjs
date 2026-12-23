@@ -78,10 +78,9 @@ out;`;
 }
 // bus downloads: one per state, or per part of a big state (Bavaria: per Regierungsbezirk, admin_level 5)
 // (Baden-Württemberg's are named "Regierungsbezirk Stuttgart" etc. in OSM)
-const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, bbox: s.bbox, area: `area["boundary"="administrative"]["admin_level"="${p.kreise ? 6 : 5}"]["name"~"^(Regierungsbezirk |Landkreis )?(${p.kreise || p.name})$"]->.a;` }))
+const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, bbox: s.bbox, area: p.code ? `area["ISO3166-2"="${p.code}"]["boundary"="administrative"]->.a;` : `area["boundary"="administrative"]["admin_level"="${p.kreise ? 6 : 5}"]["name"~"^(Regierungsbezirk |Landkreis )?(${p.kreise || p.name})$"]->.a;` }))
   : [{ id: s.id, name: s.name, own: !!s.ownColours, bbox: s.bbox, area: areaOf([s.code]) }]);
 for (const s of BUS_UNITS) {
-  BUILD.unit = s.id;
   queries[`bus-${s.id}`] = `[out:json][timeout:900][maxsize:1073741824];
 ${s.area}
 rel(area.a)["type"="route"]["route"~"^(bus|trolleybus)$"]->.r;
@@ -1101,6 +1100,7 @@ manifest.preClosure = { date: PRE_CLOSURE.date, restoredRoutes: restored };
 
 const seenBus = new Set();
 for (const s of BUS_UNITS) {
+  BUILD.unit = s.id;   // the region whose lines are being named (rules in config.mjs that hold for one region only)
   let j;
   try { j = await overpass(`bus-${s.id}`, queries[`bus-${s.id}`]); }
   catch (e) { console.warn(`::warning::Bus data for ${s.name} could not be downloaded (${e.message}); skipped this time, it will be added on the next successful run.`); continue; }
