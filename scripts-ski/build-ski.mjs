@@ -148,7 +148,10 @@ let first = true;
 function keepLast(s) { const m = path.join(OUT, `${s.id}.meta.json`); if (fs.existsSync(path.join(OUT, `${s.id}.json`)) && fs.existsSync(m)) manifest.packs.push(JSON.parse(fs.readFileSync(m, 'utf8'))); }
 // states without a file first, so that new regions at the end of the list get their turn before the time is used up
 const has = s => fs.existsSync(path.join(OUT, `${s.id}.meta.json`));
-// (each is asked once in turn; the ones that failed get two more turns at the end, so one busy region does not use up the time)
+// (each is asked once in turn; the ones that failed get more turns at the end, so one busy
+// region does not use up the time. From the third turn on with a longer wait: on 23.12.2026 all servers were busy for half an
+// hour and the four new regions had used up their turns)
+const MAX_TURNS = 12;
 const queue = [...STATES].sort((a, b) => has(a) - has(b)), turns = new Map();
 for (let i = 0; i < queue.length; i++) {
   const s = queue[i], turn = (turns.get(s.id) || 0) + 1; turns.set(s.id, turn);
@@ -159,9 +162,9 @@ for (let i = 0; i < queue.length; i++) {
   if (!FROM && !first && !timeUp() && !fresh(`ski-${s.id}`) && !PARTS[s.id]) await sleep(30000);
   first = false;
   let j;
-  try { j = await download(s, turn === 3 || timeUp()); }
+  try { j = await download(s, turn === MAX_TURNS || timeUp()); }
   catch (e) {
-    if (turn < 3 && !FROM) { queue.push(s); continue; }
+    if (turn < MAX_TURNS && !FROM && !timeUp()) { queue.push(s); if (turn >= 2) await sleep(150000); continue; }
     console.warn(`::warning::Ski data for ${s.name} could not be downloaded (${e.message.slice(0, 80)}); skipped.`);  keepLast(s); continue; }
   if (!j.elements.length) {   // no lifts or slopes here: noted in the meta file, not listed for the map; data we already have is kept
     if (fs.existsSync(path.join(OUT, `${s.id}.json`))) { console.warn(`::warning::${s.name} came back without lifts or slopes; keeping the last data.`); keepLast(s); }

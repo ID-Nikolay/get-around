@@ -86,6 +86,18 @@ export const STATES = [
   { code: 'DE-TH', id: 'th', name: 'Thüringen', ownColours: true, bbox: [50.15, 9.80, 51.70, 12.70] },
   { code: 'FR-67', id: 'fr-67', name: 'Bas-Rhin', ownColours: true, anyLevel: true, bbox: [48.05, 6.85, 49.10, 8.30] },
   { code: 'FR-68', id: 'fr-68', name: 'Haut-Rhin', ownColours: true, anyLevel: true, bbox: [47.35, 6.80, 48.35, 7.70] },
+  // #30 Expansion 2, fifth batch (23.12.2026): Sachsen (no Regierungsbezirke any more, so its buses are downloaded in
+  // three groups of Kreise) and the rest of Veneto, one download per province like Belluno
+  { code: 'DE-SN', id: 'sn', name: 'Sachsen', ownColours: true, bbox: [50.10, 11.80, 51.75, 15.10], busParts: [
+    { id: 'sn-c', name: 'Chemnitz', kreise: 'Chemnitz|Erzgebirgskreis|Mittelsachsen|Vogtlandkreis|Zwickau' },
+    { id: 'sn-dd', name: 'Dresden', kreise: 'Dresden|Bautzen|Görlitz|Meißen|Sächsische Schweiz-Osterzgebirge' },
+    { id: 'sn-l', name: 'Leipzig', kreise: 'Leipzig|Nordsachsen' } ] },
+  { code: 'IT-VE', id: 'it-ve', name: 'Venezia', ownColours: true, anyLevel: true, bbox: [44.95, 11.95, 45.95, 13.15] },
+  { code: 'IT-TV', id: 'it-tv', name: 'Treviso', ownColours: true, anyLevel: true, bbox: [45.50, 11.80, 46.15, 12.75] },
+  { code: 'IT-VI', id: 'it-vi', name: 'Vicenza', ownColours: true, anyLevel: true, bbox: [45.20, 11.10, 46.05, 11.95] },
+  { code: 'IT-VR', id: 'it-vr', name: 'Verona', ownColours: true, anyLevel: true, bbox: [45.00, 10.55, 45.85, 11.55] },
+  { code: 'IT-PD', id: 'it-pd', name: 'Padova', ownColours: true, anyLevel: true, bbox: [45.05, 11.35, 45.75, 12.25] },
+  { code: 'IT-RO', id: 'it-ro', name: 'Rovigo', ownColours: true, anyLevel: true, bbox: [44.75, 11.15, 45.25, 12.60] },
 ];
 // the area of a state/canton (ISO 3166-2 code, admin level 4) or of a whole country (ISO 3166-1 code, admin level 2)
 export const areaOf = code => code.includes('-')
@@ -190,6 +202,13 @@ export const SYSTEMS = [
   { name: 'IVB Innsbruck',      cat: 'tram', colour: '#e2001a', match: t => /innsbrucker verkehrsbetriebe|\bIVB\b/i.test(op(t)) || /stubaitalbahn/i.test(t.name || '') },
   { name: 'IVB Innsbruck',      cat: 'bus',  colour: '#5e35b1', match: t => /innsbrucker verkehrsbetriebe|\bIVB\b/i.test(op(t)) },
   { name: 'Salzburg AG',        cat: 'bus',  colour: '#b5121b', match: t => /salzburg ag/i.test(op(t)) },   // Obus (trolleybuses) and city buses
+  { name: 'KVG Kassel',         cat: 'bus',  colour: '#00838f', match: t => BUILD.unit === 'he-ks' && /kasseler verkehrs|\bKVG\b/i.test(t.operator || '') },
+  // Veneto's companies run the city buses and the whole province's: only lines with one or two digits are the city's
+  { name: 'ACTV Venezia',       cat: 'bus',  colour: '#e07b00', match: (t, ref) => BUILD.unit === 'it-ve' && /^N?\d{1,2}[A-Z]?$/.test(ref) && /\bACTV\b|\bAVM\b/i.test(op(t)) },
+  { name: 'MOM Treviso',        cat: 'bus',  colour: '#5e35b1', match: (t, ref) => BUILD.unit === 'it-tv' && /^\d{1,2}[A-Z]?$/.test(ref) && /\bMOM\b|mobilità di marca/i.test(op(t)) },
+  { name: 'SVT Vicenza',        cat: 'bus',  colour: '#ad1457', match: (t, ref) => BUILD.unit === 'it-vi' && /^\d{1,2}[A-Z]?$/.test(ref) && /\bSVT\b|società vicentina/i.test(op(t)) },
+  { name: 'ATV Verona',         cat: 'bus',  colour: '#00897b', match: (t, ref) => BUILD.unit === 'it-vr' && /^\d{1,2}[A-Z]?$/.test(ref) && /\bATV\b|azienda trasporti verona/i.test(op(t)) },
+  { name: 'Busitalia Padova',   cat: 'bus',  colour: '#c2185b', match: (t, ref) => BUILD.unit === 'it-pd' && /^U?\d{1,2}[A-Z]?$/.test(ref) && /busitalia|aps holding/i.test(op(t)) },
   { name: 'Klagenfurt Mobil',   cat: 'bus',  colour: '#00838f', match: t => /klagenfurt mobil|stadtwerke klagenfurt|\bKMG\b/i.test(op(t)) },
   { name: 'LUP St. Pölten',     cat: 'bus',  colour: '#e07b00', match: t => /^LUP\b/.test(t.name || '') || /^LUP$/i.test(t.network || '') },
   { name: 'Stadtbus Wiener Neustadt', cat: 'bus', colour: '#c2185b', match: t => /neustädter stadtwerke|wnsks/i.test(op(t)) },
@@ -199,7 +218,7 @@ export const SYSTEMS = [
 ];
 // Regional transport associations: their network tag does not name a local system.
 // (Kärntner Linien is the brand of all Carinthian regional buses.)
-export const REGIONAL_NETWORKS = /^(local|regional|RMV|NVV|VMT|RNN|Fluo( .*)?|Verkehrsbund Schwarzwald-Baar-Heuberg|A-Welle|TNW|Tarifverbund Nordwestschweiz|Arcobaleno|Comunità tariffale Arcobaleno|PID|IDSOK|IDOK|CH-[A-Z]{2}|Libero|Veřejná doprava Vysočiny|ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
+export const REGIONAL_NETWORKS = /^(local|regional|MBB|IOV|EW Bus|RS|TER Grand Est|VRM|TIS|Überlandlinien|VGW|WestfalenTarif|VWG des ÖPNV Sömmerda|Salza-Tours.*|Rheingau-Taunus-Verkehrsgesellschaft|VMS|VVO|MDV|ZVON|ATVO|ACTV|MOM|ATV|SVT|Mobilità di Marca|Busitalia( Veneto)?|Arriva Veneto|RMV|NVV|VMT|RNN|Fluo( .*)?|Verkehrsbund Schwarzwald-Baar-Heuberg|A-Welle|TNW|Tarifverbund Nordwestschweiz|Arcobaleno|Comunità tariffale Arcobaleno|PID|IDSOK|IDOK|CH-[A-Z]{2}|Libero|Veřejná doprava Vysočiny|ZVV|Zürcher Verkehrsverbund|Z-Pass|Schwyzer Tarifverbund|Tarifverbund Schwyz|Auto AG Uri|AAGU|IREDO|IDPK|IDP|VDV|IDZK|ZDS|PostAuto|Trentino Trasporti|Presečki|Čazmatrans|Autotrans|SAD Trenčín|SAD Nitra|TPL FVG|SAF|DolomitiBus|Dolomiti ?Bus|STA|IJPP|Nomago|Volánbusz|Volán|ÉNYKK|KNYKK|JIKORD|IDS JK|DÚK|Ostwind|Tarifverbund Ostwind|Engadin Mobil|VVS|KVV|VRN|RVF|naldo|bodo|HNV|VPE|VGC|VHB|TGO|KVSH|OstalbMobil|Filsland|Heilbronner Hohenloher Haller Nahverkehr|KreisVerkehr Schwäbisch Hall|VOR|VVNB|OÖVV|OOEVV|VVT|SVV|VVK|VVSt|Verbundlinie|VMOBIL|VVV|IDS JMK|ZSSK|IDS BK|RBO|MVV|VGN|AVV|RVV|VVM|DING|VLC|VSL|VVR|VAB|BEG|OVF|KVG|VLP|INVG-Region)$|integrovan|dopravn|südtirol ?mobil|alto ?adige ?mobilit|regionalbus|regionalverkehr|ostbayern|kärnt(en|ner) linien|landbus|reisen\b|shuttles?$|verkehrs-?gemeinschaft|landkreis|tarifgebiet|frankenbus|nahverkehr mainfranken|arriva|network:short|^(OVG.*|RBA|PAN|KAV|BB|CH-GR|Ostwind|WerraBus|mona( GmbH)?)$/i;
 // City bus companies (one colour per company, like Wiener Linien), for lines that no SYSTEMS entry or town name
 // claims. Named ones first; then any operator called "Stadtwerke X", "Stadtverkehr X", "Stadtbus X",
 // "Städtischer Verkehrsbetrieb X" or "Stadt X" becomes "Stadtbus X" (the same name the town-bus rule gives).
@@ -254,6 +273,13 @@ export const CITY_BUS_OPERATORS = [
   [/\bHEAG\b/i, 'HEAG mobilo Darmstadt'],
   [/kasseler verkehrs/i, 'KVG Kassel'],
   [/erfurter verkehrsbetriebe|\bEVAG\b/i, 'EVAG Erfurt'],
+  [/städtische nahverkehrsgesellschaft.*suhl|^SNG$/i, 'SNG Suhl/Zella-Mehlis'],
+  [/leipziger verkehrsbetriebe|\bLVB\b/i, 'LVB Leipzig'],
+  [/dresdner verkehrsbetriebe|\bDVB\b/i, 'DVB Dresden'],
+  [/chemnitzer verkehrs|\bCVAG\b/i, 'CVAG Chemnitz'],
+  [/städtische verkehrsbetriebe zwickau|\bSVZ\b/i, 'SVZ Zwickau'],
+  [/görlitzer verkehrsbetriebe/i, 'GVB Görlitz'],
+  [/plauener straßenbahn/i, 'PSB Plauen'],
   [/jenaer nahverkehr/i, 'Jenaer Nahverkehr'],
   [/gvb verkehrs|geraer verkehrsbetrieb/i, 'GVB Gera'],
   [/transports strasbourgeois|\bCTS\b/i, 'CTS Strasbourg'],
@@ -270,6 +296,8 @@ export const CITY_BUS_OPERATORS = [
 export const CITY_OPERATOR = /^(?:Stadtwerke|Stadtverkehr|Stadtbus|Städtischer Verkehrsbetrieb|Stadt)\s+(.+?)(?:\s+(?:Holding|GmbH|mbH|AG|-\s).*)?$/i;
 // Systems that come out under several names → one name
 export const SYSTEM_ALIASES = {
+  'Stadtlinien': 'Stadtbus Nordhausen', 'Straßenbahn': 'Straßenbahn Nordhausen', 'Stadtbus Kassel': 'KVG Kassel', 'Trace': 'TRACE Colmar',
+  'Stadtbus - Gesellschaft Mühlhausen und Sondershausen': 'Stadtbus Mühlhausen/Sondershausen',
   'Stadtbus Svatá': 'MHD Příbram',   // Svatá Hora is a part of the town
   'Stadtbus Bruck/Mur': 'Stadtbus Bruck an der Mur', 'Stadtbus Koloman-Wallisch-Platz': 'Stadtbus Bruck an der Mur',
   'Stadtbus Schirmitzbühel': 'Stadtbus Kapfenberg', 'Münchner Linien': 'MVG München', 'Stadtbus Hall': 'Stadtbus Hall in Tirol', 'Stadtbus Hall in': 'Stadtbus Hall in Tirol', 'Stadtbus Jenbach Bahnhof': 'Stadtbus Jenbach', 'Stadtbus Schüttdorf ÖBB-Postbus': 'Stadtbus Zell am See',

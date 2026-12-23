@@ -78,7 +78,7 @@ out;`;
 }
 // bus downloads: one per state, or per part of a big state (Bavaria: per Regierungsbezirk, admin_level 5)
 // (Baden-Württemberg's are named "Regierungsbezirk Stuttgart" etc. in OSM)
-const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, bbox: s.bbox, area: `area["boundary"="administrative"]["admin_level"="5"]["name"~"^(Regierungsbezirk )?${p.name}$"]->.a;` }))
+const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, bbox: s.bbox, area: `area["boundary"="administrative"]["admin_level"="${p.kreise ? 6 : 5}"]["name"~"^(Regierungsbezirk |Landkreis )?(${p.kreise || p.name})$"]->.a;` }))
   : [{ id: s.id, name: s.name, own: !!s.ownColours, bbox: s.bbox, area: areaOf([s.code]) }]);
 for (const s of BUS_UNITS) {
   BUILD.unit = s.id;
@@ -273,7 +273,7 @@ function systemFor(cat, ref, t) {
   // a town bus: short line number and both ends in the same town ("Wiener Neustadt Hauptbahnhof" … "Wiener Neustadt Zehnergasse")
   if (!name && cat === 'bus' && /^[A-Z]?\d{1,2}[A-Z]?$/i.test(ref)) {
     const town = townOf(t);
-    if (town) name = 'Stadtbus ' + town;
+    if (town && !/^(Gare|Mairie|Place|Rue|Piazza|Piazzale|Via|Stazione|Autostazione)$/i.test(town)) name = 'Stadtbus ' + town;   // not a town: "Gare …", "Piazza …"
   }
   // the network tag names a local system unless it is (only) a regional transport association; "VOR;IDS JMK" is regional
   if (!name && t.network) name = t.network.split(';').map(norm).find(n => n && !REGIONAL_NETWORKS.test(n) && !/verkehrsverbund|verbund/i.test(n));
