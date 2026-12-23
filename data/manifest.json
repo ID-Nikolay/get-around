@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T03:53:12.309Z",
+ "generated": "2026-12-23T06:39:38.448Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -319,17 +319,17 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 2449810,
-   "routes": 3589,
+   "bytes": 2444785,
+   "routes": 3588,
    "skippedReplacement": 29,
-   "segments": 7162,
-   "stations": 11711
+   "segments": 7077,
+   "stations": 11705
   },
   {
    "id": "bus-wien",
    "label": "Bus — Wien",
    "file": "bus-wien.json",
-   "bytes": 719441,
+   "bytes": 719351,
    "routes": 1057,
    "skippedReplacement": 10,
    "segments": 3923,
@@ -469,7 +469,7 @@
    "id": "bus-by-ufr",
    "label": "Bus — Unterfranken",
    "file": "bus-by-ufr.json",
-   "bytes": 594119,
+   "bytes": 593237,
    "routes": 890,
    "skippedReplacement": 1,
    "segments": 3476,
@@ -479,10 +479,10 @@
    "id": "bus-by-swb",
    "label": "Bus — Schwaben",
    "file": "bus-by-swb.json",
-   "bytes": 741577,
+   "bytes": 740544,
    "routes": 1715,
    "skippedReplacement": 3,
-   "segments": 4465,
+   "segments": 4470,
    "stations": 3398
   },
   {
@@ -509,7 +509,7 @@
    "id": "bus-bw-fr",
    "label": "Bus — Freiburg",
    "file": "bus-bw-fr.json",
-   "bytes": 1035834,
+   "bytes": 1035510,
    "routes": 2103,
    "skippedReplacement": 6,
    "segments": 6401,
@@ -619,7 +619,7 @@
    "id": "bus-it-bz",
    "label": "Bus — Südtirol",
    "file": "bus-it-bz.json",
-   "bytes": 630363,
+   "bytes": 630581,
    "routes": 597,
    "skippedReplacement": 2,
    "segments": 2233,
@@ -809,7 +809,7 @@
    "id": "bus-ch-ai",
    "label": "Bus — Appenzell Innerrhoden",
    "file": "bus-ch-ai.json",
-   "bytes": 2869,
+   "bytes": 2874,
    "routes": 6,
    "skippedReplacement": 0,
    "segments": 14,
@@ -999,17 +999,17 @@
    "id": "bus-he-da",
    "label": "Bus — Darmstadt",
    "file": "bus-he-da.json",
-   "bytes": 1262966,
+   "bytes": 1258220,
    "routes": 1807,
    "skippedReplacement": 0,
-   "segments": 8409,
+   "segments": 8419,
    "stations": 5909
   },
   {
    "id": "bus-he-gi",
    "label": "Bus — Gießen",
    "file": "bus-he-gi.json",
-   "bytes": 601666,
+   "bytes": 601134,
    "routes": 763,
    "skippedReplacement": 0,
    "segments": 4247,
@@ -1083,7 +1083,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 15116,
+ "lines": 15113,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
