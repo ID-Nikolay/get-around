@@ -78,7 +78,7 @@ out;`;
 }
 // bus downloads: one per state, or per part of a big state (Bavaria: per Regierungsbezirk, admin_level 5)
 // (Baden-Württemberg's are named "Regierungsbezirk Stuttgart" etc. in OSM)
-const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, area: `area["boundary"="administrative"]["admin_level"="5"]["name"~"^(Regierungsbezirk )?${p.name}$"]->.a;` }))
+const BUS_UNITS = STATES.flatMap(s => s.busParts ? s.busParts.map(p => ({ ...p, own: !!s.ownColours, bbox: s.bbox, area: `area["boundary"="administrative"]["admin_level"="5"]["name"~"^(Regierungsbezirk )?${p.name}$"]->.a;` }))
   : [{ id: s.id, name: s.name, own: !!s.ownColours, bbox: s.bbox, area: areaOf([s.code]) }]);
 for (const s of BUS_UNITS) {
   BUILD.unit = s.id;
