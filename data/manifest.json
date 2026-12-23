@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T06:39:38.448Z",
+ "generated": "2026-12-23T08:58:35.208Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "states": [
   {
@@ -311,6 +311,41 @@
    "id": "fr-68",
    "name": "Haut-Rhin",
    "code": "FR-68"
+  },
+  {
+   "id": "sn",
+   "name": "Sachsen",
+   "code": "DE-SN"
+  },
+  {
+   "id": "it-ve",
+   "name": "Venezia",
+   "code": "IT-VE"
+  },
+  {
+   "id": "it-tv",
+   "name": "Treviso",
+   "code": "IT-TV"
+  },
+  {
+   "id": "it-vi",
+   "name": "Vicenza",
+   "code": "IT-VI"
+  },
+  {
+   "id": "it-vr",
+   "name": "Verona",
+   "code": "IT-VR"
+  },
+  {
+   "id": "it-pd",
+   "name": "Padova",
+   "code": "IT-PD"
+  },
+  {
+   "id": "it-ro",
+   "name": "Rovigo",
+   "code": "IT-RO"
   }
  ],
  "normalService": true,
@@ -319,11 +354,11 @@
    "id": "rail",
    "label": "Rail, U-Bahn & tram",
    "file": "rail.json",
-   "bytes": 2444785,
-   "routes": 3588,
-   "skippedReplacement": 29,
-   "segments": 7077,
-   "stations": 11705
+   "bytes": 2694486,
+   "routes": 3933,
+   "skippedReplacement": 30,
+   "segments": 7870,
+   "stations": 13088
   },
   {
    "id": "bus-wien",
@@ -419,27 +454,27 @@
    "id": "bus-by-obb",
    "label": "Bus — Oberbayern",
    "file": "bus-by-obb.json",
-   "bytes": 2430837,
+   "bytes": 2430833,
    "routes": 6666,
    "skippedReplacement": 15,
-   "segments": 14718,
+   "segments": 14717,
    "stations": 10976
   },
   {
    "id": "bus-by-ndb",
    "label": "Bus — Niederbayern",
    "file": "bus-by-ndb.json",
-   "bytes": 1142371,
+   "bytes": 1141981,
    "routes": 1527,
    "skippedReplacement": 2,
-   "segments": 6115,
+   "segments": 6108,
    "stations": 5276
   },
   {
    "id": "bus-by-opf",
    "label": "Bus — Oberpfalz",
    "file": "bus-by-opf.json",
-   "bytes": 546119,
+   "bytes": 546126,
    "routes": 976,
    "skippedReplacement": 0,
    "segments": 2760,
@@ -489,41 +524,41 @@
    "id": "bus-bw-s",
    "label": "Bus — Stuttgart",
    "file": "bus-bw-s.json",
-   "bytes": 1504022,
+   "bytes": 1504468,
    "routes": 2175,
    "skippedReplacement": 0,
-   "segments": 9325,
+   "segments": 9327,
    "stations": 6408
   },
   {
    "id": "bus-bw-ka",
    "label": "Bus — Karlsruhe",
    "file": "bus-bw-ka.json",
-   "bytes": 851303,
+   "bytes": 851243,
    "routes": 1120,
    "skippedReplacement": 5,
-   "segments": 6137,
+   "segments": 6136,
    "stations": 3055
   },
   {
    "id": "bus-bw-fr",
    "label": "Bus — Freiburg",
    "file": "bus-bw-fr.json",
-   "bytes": 1035510,
-   "routes": 2103,
-   "skippedReplacement": 6,
-   "segments": 6401,
-   "stations": 4499
+   "bytes": 985955,
+   "routes": 2063,
+   "skippedReplacement": 7,
+   "segments": 6093,
+   "stations": 4290
   },
   {
    "id": "bus-bw-tue",
    "label": "Bus — Tübingen",
    "file": "bus-bw-tue.json",
-   "bytes": 775317,
-   "routes": 1040,
+   "bytes": 783019,
+   "routes": 1045,
    "skippedReplacement": 3,
-   "segments": 3992,
-   "stations": 3846
+   "segments": 4032,
+   "stations": 3885
   },
   {
    "id": "bus-ch-sg",
@@ -619,7 +654,7 @@
    "id": "bus-it-bz",
    "label": "Bus — Südtirol",
    "file": "bus-it-bz.json",
-   "bytes": 630581,
+   "bytes": 632636,
    "routes": 597,
    "skippedReplacement": 2,
    "segments": 2233,
@@ -629,7 +664,7 @@
    "id": "bus-it-bl",
    "label": "Bus — Belluno",
    "file": "bus-it-bl.json",
-   "bytes": 208759,
+   "bytes": 208788,
    "routes": 201,
    "skippedReplacement": 0,
    "segments": 806,
@@ -639,7 +674,7 @@
    "id": "bus-it-fvg",
    "label": "Bus — Friuli-Venezia Giulia",
    "file": "bus-it-fvg.json",
-   "bytes": 477998,
+   "bytes": 476734,
    "routes": 628,
    "skippedReplacement": 0,
    "segments": 2704,
@@ -659,7 +694,7 @@
    "id": "bus-it-tn",
    "label": "Bus — Trentino",
    "file": "bus-it-tn.json",
-   "bytes": 413263,
+   "bytes": 413133,
    "routes": 505,
    "skippedReplacement": 2,
    "segments": 1796,
@@ -779,11 +814,11 @@
    "id": "bus-ch-sh",
    "label": "Bus — Schaffhausen",
    "file": "bus-ch-sh.json",
-   "bytes": 38721,
-   "routes": 84,
+   "bytes": 43401,
+   "routes": 85,
    "skippedReplacement": 0,
-   "segments": 200,
-   "stations": 245
+   "segments": 214,
+   "stations": 246
   },
   {
    "id": "bus-ch-zh",
@@ -999,7 +1034,7 @@
    "id": "bus-he-da",
    "label": "Bus — Darmstadt",
    "file": "bus-he-da.json",
-   "bytes": 1258220,
+   "bytes": 1257242,
    "routes": 1807,
    "skippedReplacement": 0,
    "segments": 8419,
@@ -1009,17 +1044,17 @@
    "id": "bus-he-gi",
    "label": "Bus — Gießen",
    "file": "bus-he-gi.json",
-   "bytes": 601134,
+   "bytes": 601166,
    "routes": 763,
    "skippedReplacement": 0,
-   "segments": 4247,
+   "segments": 4250,
    "stations": 2278
   },
   {
    "id": "bus-he-ks",
    "label": "Bus — Kassel",
    "file": "bus-he-ks.json",
-   "bytes": 568025,
+   "bytes": 567575,
    "routes": 1081,
    "skippedReplacement": 0,
    "segments": 3587,
@@ -1029,7 +1064,7 @@
    "id": "bus-th",
    "label": "Bus — Thüringen",
    "file": "bus-th.json",
-   "bytes": 1246119,
+   "bytes": 1242507,
    "routes": 2285,
    "skippedReplacement": 7,
    "segments": 7442,
@@ -1039,21 +1074,111 @@
    "id": "bus-fr-67",
    "label": "Bus — Bas-Rhin",
    "file": "bus-fr-67.json",
-   "bytes": 245870,
-   "routes": 276,
+   "bytes": 247469,
+   "routes": 278,
    "skippedReplacement": 0,
-   "segments": 1765,
-   "stations": 1032
+   "segments": 1795,
+   "stations": 1038
   },
   {
    "id": "bus-fr-68",
    "label": "Bus — Haut-Rhin",
    "file": "bus-fr-68.json",
-   "bytes": 167528,
+   "bytes": 167410,
    "routes": 391,
    "skippedReplacement": 0,
    "segments": 802,
    "stations": 902
+  },
+  {
+   "id": "bus-sn-c",
+   "label": "Bus — Chemnitz",
+   "file": "bus-sn-c.json",
+   "bytes": 900247,
+   "routes": 1174,
+   "skippedReplacement": 0,
+   "segments": 4392,
+   "stations": 4543
+  },
+  {
+   "id": "bus-sn-dd",
+   "label": "Bus — Dresden",
+   "file": "bus-sn-dd.json",
+   "bytes": 694552,
+   "routes": 1164,
+   "skippedReplacement": 11,
+   "segments": 3466,
+   "stations": 3262
+  },
+  {
+   "id": "bus-sn-l",
+   "label": "Bus — Leipzig",
+   "file": "bus-sn-l.json",
+   "bytes": 377657,
+   "routes": 418,
+   "skippedReplacement": 4,
+   "segments": 2228,
+   "stations": 1855
+  },
+  {
+   "id": "bus-it-ve",
+   "label": "Bus — Venezia",
+   "file": "bus-it-ve.json",
+   "bytes": 181894,
+   "routes": 212,
+   "skippedReplacement": 0,
+   "segments": 996,
+   "stations": 973
+  },
+  {
+   "id": "bus-it-tv",
+   "label": "Bus — Treviso",
+   "file": "bus-it-tv.json",
+   "bytes": 69367,
+   "routes": 101,
+   "skippedReplacement": 0,
+   "segments": 608,
+   "stations": 208
+  },
+  {
+   "id": "bus-it-vi",
+   "label": "Bus — Vicenza",
+   "file": "bus-it-vi.json",
+   "bytes": 98515,
+   "routes": 94,
+   "skippedReplacement": 0,
+   "segments": 607,
+   "stations": 461
+  },
+  {
+   "id": "bus-it-vr",
+   "label": "Bus — Verona",
+   "file": "bus-it-vr.json",
+   "bytes": 189211,
+   "routes": 187,
+   "skippedReplacement": 0,
+   "segments": 1081,
+   "stations": 931
+  },
+  {
+   "id": "bus-it-pd",
+   "label": "Bus — Padova",
+   "file": "bus-it-pd.json",
+   "bytes": 78190,
+   "routes": 57,
+   "skippedReplacement": 0,
+   "segments": 412,
+   "stations": 481
+  },
+  {
+   "id": "bus-it-ro",
+   "label": "Bus — Rovigo",
+   "file": "bus-it-ro.json",
+   "bytes": 15605,
+   "routes": 7,
+   "skippedReplacement": 0,
+   "segments": 53,
+   "stations": 115
   }
  ],
  "planned": [
@@ -1083,7 +1208,7 @@
   "date": "2026-09-06T00:00:00Z",
   "restoredRoutes": 24
  },
- "lines": 15113,
+ "lines": 16258,
  "categories": {
   "coach": {
    "label": "Long-distance bus",
