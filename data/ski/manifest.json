@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T13:41:27.466Z",
+ "generated": "2026-12-22T23:00:36.390Z",
  "source": "OpenStreetMap contributors (ODbL), via Overpass API",
  "packs": [
   {
@@ -33,7 +33,7 @@
    "name": "Burgenland",
    "file": "bgld.json",
    "lifts": 5,
-   "slopes": 4,
+   "slopes": 5,
    "bbox": [
     47.0571,
     16.1894,
@@ -46,7 +46,7 @@
    "name": "Oberösterreich",
    "file": "ooe.json",
    "lifts": 173,
-   "slopes": 489,
+   "slopes": 493,
    "bbox": [
     47.451,
     13.2153,
@@ -58,21 +58,21 @@
    "id": "stmk",
    "name": "Steiermark",
    "file": "stmk.json",
-   "lifts": 281,
-   "slopes": 1072,
+   "lifts": 478,
+   "slopes": 1707,
    "bbox": [
-    46.7033,
-    13.5862,
-    47.7904,
-    15.9333
+    46.5998,
+    13.4773,
+    47.9134,
+    16.1933
    ]
   },
   {
    "id": "ktn",
    "name": "Kärnten",
    "file": "ktn.json",
-   "lifts": 248,
-   "slopes": 948,
+   "lifts": 249,
+   "slopes": 962,
    "bbox": [
     46.4728,
     12.749,
@@ -84,8 +84,8 @@
    "id": "sbg",
    "name": "Salzburg",
    "file": "sbg.json",
-   "lifts": 589,
-   "slopes": 3601,
+   "lifts": 592,
+   "slopes": 3656,
    "bbox": [
     46.9799,
     12.0894,
@@ -98,7 +98,7 @@
    "name": "Tirol",
    "file": "tirol.json",
    "lifts": 1101,
-   "slopes": 6858,
+   "slopes": 6870,
    "bbox": [
     46.7084,
     10.0942,
@@ -111,7 +111,7 @@
    "name": "Vorarlberg",
    "file": "vbg.json",
    "lifts": 302,
-   "slopes": 1843,
+   "slopes": 1862,
    "bbox": [
     46.9168,
     9.6198,
@@ -123,7 +123,7 @@
    "id": "by",
    "name": "Bayern",
    "file": "by.json",
-   "lifts": 667,
+   "lifts": 666,
    "slopes": 1595,
    "bbox": [
     47.3363,
@@ -136,8 +136,8 @@
    "id": "bw",
    "name": "Baden-Württemberg",
    "file": "bw.json",
-   "lifts": 426,
-   "slopes": 893,
+   "lifts": 422,
+   "slopes": 902,
    "bbox": [
     47.6072,
     7.7777,
@@ -267,7 +267,7 @@
    "name": "Belluno",
    "file": "it-bl.json",
    "lifts": 125,
-   "slopes": 547,
+   "slopes": 550,
    "bbox": [
     46.0304,
     11.7933,
@@ -279,12 +279,12 @@
    "id": "it-fvg",
    "name": "Friuli-Venezia Giulia",
    "file": "it-fvg.json",
-   "lifts": 15,
-   "slopes": 70,
+   "lifts": 92,
+   "slopes": 434,
    "bbox": [
     45.7457,
     12.491,
-    46.1148,
+    46.5877,
     13.6922
    ]
   },
@@ -293,7 +293,7 @@
    "name": "Slovenija",
    "file": "si.json",
    "lifts": 203,
-   "slopes": 506,
+   "slopes": 509,
    "bbox": [
     45.5749,
     13.4663,
@@ -312,6 +312,19 @@
     10.5118,
     46.5092,
     11.9038
+   ]
+  },
+  {
+   "id": "hr-21",
+   "name": "Grad Zagreb",
+   "file": "hr-21.json",
+   "lifts": 5,
+   "slopes": 4,
+   "bbox": [
+    45.814,
+    15.9413,
+    45.907,
+    15.9825
    ]
   },
   {
@@ -390,6 +403,292 @@
     18.0383,
     48.6574,
     18.3728
+   ]
+  },
+  {
+   "id": "sk-tc",
+   "name": "Trenčín",
+   "file": "sk-tc.json",
+   "lifts": 71,
+   "slopes": 82,
+   "bbox": [
+    48.6591,
+    17.5608,
+    49.2992,
+    18.8027
+   ]
+  },
+  {
+   "id": "ch-tg",
+   "name": "Thurgau",
+   "file": "ch-tg.json",
+   "lifts": 4,
+   "slopes": 4,
+   "bbox": [
+    47.4175,
+    8.9128,
+    47.5574,
+    9.357
+   ]
+  },
+  {
+   "id": "ch-sh",
+   "name": "Schaffhausen",
+   "file": "ch-sh.json",
+   "lifts": 2,
+   "slopes": 4,
+   "bbox": [
+    47.6991,
+    8.4382,
+    47.7739,
+    8.6583
+   ]
+  },
+  {
+   "id": "ch-zh",
+   "name": "Zürich",
+   "file": "ch-zh.json",
+   "lifts": 45,
+   "slopes": 36,
+   "bbox": [
+    47.2721,
+    8.3796,
+    47.6508,
+    8.9371
+   ]
+  },
+  {
+   "id": "ch-ar",
+   "name": "Appenzell Ausserrhoden",
+   "file": "ch-ar.json",
+   "lifts": 14,
+   "slopes": 32,
+   "bbox": [
+    47.2493,
+    9.1956,
+    47.4438,
+    9.5342
+   ]
+  },
+  {
+   "id": "ch-ai",
+   "name": "Appenzell Innerrhoden",
+   "file": "ch-ai.json",
+   "lifts": 15,
+   "slopes": 40,
+   "bbox": [
+    47.2779,
+    9.3185,
+    47.4188,
+    9.5525
+   ]
+  },
+  {
+   "id": "ch-sz",
+   "name": "Schwyz",
+   "file": "ch-sz.json",
+   "lifts": 107,
+   "slopes": 238,
+   "bbox": [
+    46.9136,
+    8.4399,
+    47.1794,
+    8.8934
+   ]
+  },
+  {
+   "id": "ch-ur",
+   "name": "Uri",
+   "file": "ch-ur.json",
+   "lifts": 90,
+   "slopes": 214,
+   "bbox": [
+    46.5757,
+    8.4128,
+    46.9871,
+    8.9316
+   ]
+  },
+  {
+   "id": "cz-63",
+   "name": "Kraj Vysočina",
+   "file": "cz-63.json",
+   "lifts": 33,
+   "slopes": 39,
+   "bbox": [
+    49.1414,
+    15.0971,
+    49.7231,
+    16.3182
+   ]
+  },
+  {
+   "id": "cz-72",
+   "name": "Zlínský kraj",
+   "file": "cz-72.json",
+   "lifts": 96,
+   "slopes": 91,
+   "bbox": [
+    48.8884,
+    17.2471,
+    49.4921,
+    18.3932
+   ]
+  },
+  {
+   "id": "cz-32",
+   "name": "Plzeňský kraj",
+   "file": "cz-32.json",
+   "lifts": 52,
+   "slopes": 70,
+   "bbox": [
+    49.0225,
+    12.6134,
+    49.7972,
+    13.6963
+   ]
+  },
+  {
+   "id": "hr-18",
+   "name": "Istarska",
+   "file": "hr-18.json",
+   "lifts": 4,
+   "slopes": 0,
+   "bbox": [
+    44.817,
+    13.5913,
+    45.3459,
+    13.898
+   ]
+  },
+  {
+   "id": "hr-08",
+   "name": "Primorsko-goranska",
+   "file": "hr-08.json",
+   "lifts": 16,
+   "slopes": 49,
+   "bbox": [
+    45.0349,
+    14.5632,
+    45.5713,
+    14.9029
+   ]
+  },
+  {
+   "id": "hr-04",
+   "name": "Karlovačka",
+   "file": "hr-04.json",
+   "lifts": 9,
+   "slopes": 19,
+   "bbox": [
+    45.246,
+    14.9882,
+    45.2557,
+    15.2173
+   ]
+  },
+  {
+   "id": "ch-bl",
+   "name": "Basel-Landschaft",
+   "file": "ch-bl.json",
+   "lifts": 5,
+   "slopes": 7,
+   "bbox": [
+    47.3412,
+    7.6963,
+    47.423,
+    7.9547
+   ]
+  },
+  {
+   "id": "ch-ag",
+   "name": "Aargau",
+   "file": "ch-ag.json",
+   "lifts": 23,
+   "slopes": 6,
+   "bbox": [
+    47.222,
+    7.8768,
+    47.608,
+    8.3671
+   ]
+  },
+  {
+   "id": "ch-ti",
+   "name": "Ticino",
+   "file": "ch-ti.json",
+   "lifts": 141,
+   "slopes": 138,
+   "bbox": [
+    45.9162,
+    8.4473,
+    46.565,
+    9.07
+   ]
+  },
+  {
+   "id": "cz-10",
+   "name": "Praha",
+   "file": "cz-10.json",
+   "lifts": 17,
+   "slopes": 0,
+   "bbox": [
+    50.0457,
+    14.3316,
+    50.1174,
+    14.5983
+   ]
+  },
+  {
+   "id": "cz-20",
+   "name": "Středočeský kraj",
+   "file": "cz-20.json",
+   "lifts": 20,
+   "slopes": 14,
+   "bbox": [
+    49.5428,
+    14.0001,
+    50.2028,
+    14.8899
+   ]
+  },
+  {
+   "id": "cz-41",
+   "name": "Karlovarský kraj",
+   "file": "cz-41.json",
+   "lifts": 69,
+   "slopes": 182,
+   "bbox": [
+    49.972,
+    12.2031,
+    50.4194,
+    12.9834
+   ]
+  },
+  {
+   "id": "cz-53",
+   "name": "Pardubický kraj",
+   "file": "cz-53.json",
+   "lifts": 48,
+   "slopes": 72,
+   "bbox": [
+    49.6398,
+    15.7361,
+    50.1546,
+    16.8384
+   ]
+  },
+  {
+   "id": "cz-71",
+   "name": "Olomoucký kraj",
+   "file": "cz-71.json",
+   "lifts": 113,
+   "slopes": 182,
+   "bbox": [
+    49.4994,
+    16.7278,
+    50.2458,
+    17.6621
    ]
   }
  ]
